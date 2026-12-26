@@ -282,3 +282,106 @@
     html.light .header-class-text {
       color: #1d4ed8 !important;
     }
+
+    /* === Unified Theme Harmony (Dark & Light) === */
+    html.dark [class*="bg-[#070c14]"],
+    html.dark [class*="bg-[#080d16]"],
+    html.dark [class*="bg-[#090e17]"],
+    html.dark [class*="bg-[#0a101b]"],
+    html.dark [class*="bg-[#0c131f]"],
+    html.dark [class*="bg-[#0d1626]"] {
+      background-color: #101722 !important;
+    }
+    html.dark [class*="bg-[#0e192a]"],
+    html.dark [class*="bg-[#0e1a2e]"],
+    html.dark [class*="bg-[#0f1a2b]"],
+    html.dark [class*="bg-[#101827]"],
+    html.dark [class*="bg-[#101c30]"],
+    html.dark [class*="bg-[#101e36]"],
+    html.dark [class*="bg-[#111b2c]"],
+    html.dark [class*="bg-[#111e33]"],
+    html.dark [class*="bg-[#132542]"] {
+      background-color: #182334 !important;
+    }
+    html.dark [class*="bg-[#152236]"],
+    html.dark [class*="bg-[#162236]"],
+    html.dark [class*="bg-[#1a2942]"] {
+      background-color: #1e2a3d !important;
+    }
+    html.dark [class*="border-[#18253a]"],
+    html.dark [class*="border-[#19263b]"],
+    html.dark [class*="border-[#1a2940]"],
+    html.dark [class*="border-[#1c2b42]"],
+    html.dark [class*="border-[#1c2c44]"],
+    html.dark [class*="border-[#1f304a]"] {
+      border-color: #253347 !important;
+    }
+    html.dark [class*="border-[#213554]"],
+    html.dark [class*="border-[#223450]"],
+    html.dark [class*="border-[#223759]"],
+    html.dark [class*="border-[#243b5e]"],
+    html.dark [class*="border-[#254470]"],
+    html.dark [class*="border-[#263854]"] {
+      border-color: #2e405b !important;
+    }
+    html.dark #mobile-bottom-nav {
+      background-color: rgba(21, 28, 39, 0.96) !important;
+      border-color: #273449 !important;
+    }
+
+    /* Light Mode Universal Clean Surface & Contrast Rules */
+    html.light [class*="bg-[#070c14]"],
+    html.light [class*="bg-[#080d16]"],
+    html.light [class*="bg-[#090e17]"],
+    html.light [class*="bg-[#0a101b]"],
+    html.light [class*="bg-[#0c131f]"],
+    html.light [class*="bg-[#0d1626]"],
+    html.light [class*="bg-[#0e192a]"],
+    html.light [class*="bg-[#0e1a2e]"],
+    html.light [class*="bg-[#0f1a2b]"],
+    html.light [class*="bg-[#101827]"] {
+      background-color: #f8fafc !important;
+    }
+    html.light [class*="bg-[#101c30]"],
+    html.light [class*="bg-[#101e36]"],
+    html.light [class*="bg-[#111b2c]"],
+    html.light [class*="bg-[#111e33]"],
+    html.light [class*="bg-[#132542]"] {
+      background-color: #eff6ff !important;
+    }
+    html.light [class*="bg-[#152236]"],
+    html.light [class*="bg-[#162236]"],
+    html.light [class*="bg-[#1a2942]"] {
+      background-color: #e2e8f0 !important;
+    }
+    html.light [class*="border-[#1"] {
+      border-color: #cbd5e1 !important;
+    }
+    html.light [class*="border-[#2"] {
+      border-color: #bfdbfe !important;
+    }
+    html.light .gh-lvl-1 .text-white,
+    html.light .gh-lvl-1 .text-blue-100 { color: #1e3a8a !important; }
+    html.light .gh-lvl-2 .text-white,
+    html.light .gh-lvl-3 .text-white,
+    html.light .gh-lvl-4 .text-white,
+    html.light .gh-lvl-2 .text-blue-100,
+    html.light .gh-lvl-3 .text-blue-100,
+    html.light .gh-lvl-4 .text-blue-100 { color: #ffffff !important; }
+    html.light .archetype-desc {
+      color: #1e293b !important;
+      background-color: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light nav.hidden.md\:flex {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light .btn-secondary {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    html.light .btn-secondary:hover {
+      background-color: #f1f5f9 !important;
+    }

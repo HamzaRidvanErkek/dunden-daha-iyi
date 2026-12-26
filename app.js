@@ -1309,7 +1309,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               </div>
               <h3 class="text-xl sm:text-2xl font-semibold text-slate-100 mb-1">${escapeHtml(archetype.name)}</h3>
               <p class="text-xs font-medium text-blue-400 mb-3">${escapeHtml(archetype.subtitle)}</p>
-              <p class="archetype-desc text-sm leading-relaxed mb-4 rounded-lg bg-[#080d16] border border-[#223450] px-3.5 py-3" style="color:#e2e8f0;opacity:1;">${escapeHtml(archetype.description)}</p>
+              <p class="archetype-desc text-sm leading-relaxed mb-4 rounded-lg bg-[#080d16] border border-[#223450] px-3.5 py-3" >${escapeHtml(archetype.description)}</p>
 
               <div class="space-y-2 mb-4">
                 ${archetype.strengths.map((s) => `
@@ -1561,7 +1561,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
             <h2 class="text-2xl sm:text-3xl font-semibold text-slate-100 mb-1">${escapeHtml(archetype.name)}</h2>
             <p class="text-sm font-medium text-blue-400 mb-4">${escapeHtml(archetype.subtitle)}</p>
-            <p class="archetype-desc text-sm sm:text-base leading-relaxed mb-6 rounded-lg bg-[#080d16] border border-[#223450] px-4 py-3.5" style="color:#e2e8f0;opacity:1;">${escapeHtml(archetype.description)}</p>
+            <p class="archetype-desc text-sm sm:text-base leading-relaxed mb-6 rounded-lg bg-[#080d16] border border-[#223450] px-4 py-3.5" >${escapeHtml(archetype.description)}</p>
 
             <h3 class="text-xs font-medium text-slate-400 mb-2.5">Değerlendirme</h3>
             <div class="space-y-2 mb-5">
@@ -2324,6 +2324,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       });
 
       const container = document.getElementById('view-container');
+      try {
       if (activeTab === 'dashboard') {
         container.innerHTML = renderDashboard();
         renderRadarChart();
@@ -2347,6 +2348,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         activeTab = 'dashboard';
         container.innerHTML = renderDashboard();
         renderRadarChart();
+      }
+      } catch (renderErr) {
+        console.error('Sekme çizim hatası:', renderErr);
+        container.innerHTML = `<div class="panel-card rounded-xl p-6 text-sm text-rose-300">Bu sekme yüklenirken bir hata oluştu: ${escapeHtml(renderErr.message || String(renderErr))}</div>`;
       }
 
       bindDynamicEvents();
