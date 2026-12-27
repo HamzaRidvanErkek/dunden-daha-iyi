@@ -642,7 +642,13 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             cat.power = Math.max(5, Math.round((cat.power - gain) * 100) / 100);
             cat.streak = Math.max(0, (cat.streak || 0) - 1);
             cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
-            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 15));
+            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 20));
+            if (state.dayHistory) {
+              const todayKey = getTodayIso();
+              const nextCnt = Math.max(0, (state.dayHistory[todayKey] || 1) - 1);
+              if (nextCnt > 0) state.dayHistory[todayKey] = nextCnt;
+              else delete state.dayHistory[todayKey];
+            }
             updateGlobalStreakOnChange();
           } else if (actualSub > 0) {
             const oldGain = getGoalPowerGain(goal, prevProgress);
@@ -692,15 +698,24 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
+    function getCategoryGoalCountFactor(catId) {
+      if (!catId) return 1;
+      const n = Math.max(1, state.goals.filter((g) => g.categoryId === catId).length);
+      if (n === 1) return 1;
+      // 1 hedef -> 1.0x | 2 -> 1.6x toplam (0.8x/hedef) | 3 -> 2.2x | 4 -> 2.8x (her zaman 1 hedefliden yüksek, doğrusaldan az)
+      const totalFactor = 1 + (n - 1) * 0.6;
+      return totalFactor / n;
+    }
+
     function getGoalPowerGain(goal, amountDone = null) {
-      // Yavaşlatılmış gerçekçi hız: günlük +1.2 puan, haftalık +3.5 puan
-      const base = goal && goal.frequency === 'weekly' ? 3.5 : 1.2;
-      if (amountDone === null || !goal) return base;
+      // 10 başlangıç puanına göre dengelenmiş taban XP hızı
+      const base = goal && goal.frequency === 'weekly' ? 4.5 : 1.8;
+      const catFactor = goal ? getCategoryGoalCountFactor(goal.categoryId) : 1;
+      if (amountDone === null || !goal) return Math.round(base * catFactor * 100) / 100;
       const ratio = Number(amountDone) / Math.max(1, Number(goal.target) || 1);
-      // Kademeli etki: 1x = 1.0, 2x = 1.5, 3x = 2.0, 4x = 2.5 (1 + (oran - 1) * 0.5)
       const rawMult = ratio <= 1 ? Math.max(0.2, ratio) : 1 + (ratio - 1) * 0.5;
       const mult = Math.min(3.5, rawMult);
-      return Math.round(base * mult * 100) / 100;
+      return Math.round(base * mult * catFactor * 100) / 100;
     }
 
     function updateGlobalStreakOnChange() {
@@ -752,7 +767,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       cat.streak = (cat.streak || 0) + 1;
       cat.completedCount = (cat.completedCount || 0) + 1;
 
-      const xpEarned = Math.round(gain * 15);
+      const xpEarned = Math.round(gain * 20);
       state.totalXp = (state.totalXp || 0) + xpEarned;
 
       updateGlobalStreakOnChange();
@@ -788,13 +803,15 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
       }
 
-      const xpRevert = Math.round(gain * 15);
+      const xpRevert = Math.round(gain * 20);
       state.totalXp = Math.max(0, (state.totalXp || 0) - xpRevert);
 
       updateGlobalStreakOnChange();
       if (state.dayHistory) {
         const todayKey = getTodayIso();
-        state.dayHistory[todayKey] = Math.max(0, (state.dayHistory[todayKey] || 1) - 1);
+        const nextCnt = Math.max(0, (state.dayHistory[todayKey] || 1) - 1);
+        if (nextCnt > 0) state.dayHistory[todayKey] = nextCnt;
+        else delete state.dayHistory[todayKey];
       }
 
       addLog(`"${goal.title}" geri alındı → ${cat ? cat.name : 'Kategori'} -${gain} puan.`, 'info');
@@ -849,24 +866,62 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
+    let pendingDeleteAction = null;
+
+    function openDeleteConfirm(title, message, onConfirm) {
+      pendingDeleteAction = onConfirm;
+      const modal = document.getElementById('delete-confirm-modal');
+      const tEl = document.getElementById('del-confirm-title');
+      const mEl = document.getElementById('del-confirm-msg');
+      if (tEl) tEl.textContent = title;
+      if (mEl) mEl.textContent = message;
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDeleteConfirm() {
+      pendingDeleteAction = null;
+      const modal = document.getElementById('delete-confirm-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
     function deleteGoal(goalId) {
       const g = state.goals.find((x) => x.id === goalId);
-      state.goals = state.goals.filter((x) => x.id !== goalId);
-      if (g) {
-        addLog(`Hedef silindi: "${g.title}".`, 'info');
-        cleanupEmptyCategory(g.categoryId);
-      }
-      saveState();
-      render();
+      if (!g) return;
+      openDeleteConfirm(
+        'Hedefi Sil',
+        `"${g.title}" hedefi kalıcı olarak silinecek. Bu kategoride başka hedef kalmazsa kategori de otomatik kaldırılır. Emin misin?`,
+        () => {
+          state.goals = state.goals.filter((x) => x.id !== goalId);
+          addLog(`Hedef silindi: "${g.title}".`, 'info');
+          cleanupEmptyCategory(g.categoryId);
+          saveState();
+          render();
+        }
+      );
     }
 
     function deleteCategory(catId) {
       const cat = getCategory(catId);
-      state.categories = state.categories.filter((c) => c.id !== catId);
-      state.goals = state.goals.filter((g) => g.categoryId !== catId);
-      if (cat) addLog(`Kategori kaldırıldı: ${cat.name}.`, 'info');
-      saveState();
-      render();
+      if (!cat) return;
+      const goalCount = state.goals.filter((g) => g.categoryId === catId).length;
+      openDeleteConfirm(
+        'Kategoriyi Sil',
+        `"${cat.name}" kategorisi ve içindeki ${goalCount} hedef kalıcı olarak silinecek. Emin misin?`,
+        () => {
+          state.categories = state.categories.filter((c) => c.id !== catId);
+          state.goals = state.goals.filter((g) => g.categoryId !== catId);
+          addLog(`Kategori kaldırıldı: ${cat.name}.`, 'info');
+          saveState();
+          render();
+        }
+      );
     }
 
     function renderRadarInto(canvasId, prevInstance) {
@@ -1078,127 +1133,161 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
     function computePlayerClass(level, rank, streak) {
       const activeCats = getActiveCategories();
-      const sorted = [...activeCats].sort((a, b) => b.power - a.power);
-      const topName = sorted[0] ? sorted[0].name.toLocaleLowerCase('tr-TR') : '';
+      const sortedByPower = [...activeCats].sort((a, b) => b.power - a.power);
+      const sortedByFreq = [...activeCats].sort((a, b) => (b.completedCount || 0) - (a.completedCount || 0));
+      const top = sortedByPower[0];
+      const second = sortedByPower[1];
+      const freqTop = sortedByFreq[0];
+      const t1 = top ? top.name.toLocaleLowerCase('tr-TR') : '';
+      const t2 = second ? second.name.toLocaleLowerCase('tr-TR') : '';
+      const pair = `${t1} ${t2}`;
       const catCount = activeCats.length;
+      const totalCompletions = activeCats.reduce((s, c) => s + (c.completedCount || 0), 0);
 
       let baseNoun = 'Yolcu';
-      if (catCount >= 5) {
-        baseNoun = level >= 77 ? 'Polimat' : level >= 47 ? 'Çok Yönlü Usta' : 'Kâşif';
-      } else if (catCount >= 3 && sorted[0] && sorted[1] && Math.abs(sorted[0].power - sorted[1].power) <= 10) {
-        baseNoun = level >= 62 ? 'Stratejist' : 'Dengeci';
-      } else if (topName.includes('teknoloji') || topName.includes('yazılım')) {
-        baseNoun = level >= 77 ? 'Sistem Mimarı' : level >= 47 ? 'Mühendis' : 'Geliştirici';
-      } else if (topName.includes('zihin') || topName.includes('edebiyat') || topName.includes('akademik')) {
-        baseNoun = level >= 77 ? 'Bilge' : level >= 47 ? 'Stratejist' : 'Araştırmacı';
-      } else if (topName.includes('fiziksel') || topName.includes('sağlık') || topName.includes('beslenme')) {
-        baseNoun = level >= 77 ? 'Şampiyon' : level >= 47 ? 'Atlet' : 'Savaşçı';
-      } else if (topName.includes('yaratıcılık') || topName.includes('müzik')) {
-        baseNoun = level >= 77 ? 'Üstat' : level >= 47 ? 'Sanatçı' : 'Tasarımcı';
-      } else if (topName.includes('disiplin') || topName.includes('uyku')) {
-        baseNoun = level >= 77 ? 'İrade Muhafızı' : level >= 47 ? 'Gözcü' : 'Nöbetçi';
-      } else if (topName.includes('finans') || topName.includes('kariyer')) {
-        baseNoun = level >= 77 ? 'Öncü' : level >= 47 ? 'Yönetici' : 'Girişimci';
-      } else if (topName.includes('dil') || topName.includes('iletişim') || topName.includes('sosyal')) {
-        baseNoun = level >= 77 ? 'Büyükelçi' : level >= 47 ? 'Hatip' : 'İletişimci';
-      } else if (catCount === 0) {
+      if (catCount === 0) {
         baseNoun = 'Yolcu';
+      } else if (catCount >= 6) {
+        baseNoun = level >= 80 ? 'Evren Mimarı' : level >= 50 ? 'Polimat' : 'Çok Yönlü Kâşif';
+      } else if (catCount >= 4 && sortedByPower[0] && sortedByPower[sortedByPower.length - 1] && (sortedByPower[0].power - sortedByPower[sortedByPower.length - 1].power) <= 12) {
+        baseNoun = level >= 70 ? 'Ulu Dengeci' : level >= 40 ? 'Denge Muhafızı' : 'Uyum Arayıcısı';
+      } else if (pair.includes('yazılım') && pair.includes('zihin')) {
+        baseNoun = level >= 75 ? 'Algoritma Mimarı' : level >= 45 ? 'Kod Alimi' : 'Mantık Çırağı';
+      } else if (pair.includes('teknoloji') && pair.includes('yaratıcılık')) {
+        baseNoun = level >= 75 ? 'İnovasyon Mimarı' : level >= 45 ? 'Dijital Tasarımcı' : 'Fikir Üreticisi';
+      } else if (pair.includes('fiziksel') && pair.includes('disiplin')) {
+        baseNoun = level >= 75 ? 'Demir İrade' : level >= 45 ? 'İrade Atleti' : 'Azimli Koşucu';
+      } else if (pair.includes('dil') && pair.includes('edebiyat')) {
+        baseNoun = level >= 75 ? 'Söz Ustası' : level >= 45 ? 'Kelime Gezgini' : 'Okur';
+      } else if (pair.includes('finans') && pair.includes('kariyer')) {
+        baseNoun = level >= 75 ? 'Vizyoner Lider' : level >= 45 ? 'Stratejist' : 'Planlayıcı';
+      } else if (pair.includes('müzik') && pair.includes('yaratıcılık')) {
+        baseNoun = level >= 75 ? 'Ritim Üstadı' : level >= 45 ? 'Ezgi Mimarı' : 'Sanatçı Adayı';
+      } else if (pair.includes('akademik') && pair.includes('zihin')) {
+        baseNoun = level >= 75 ? 'Kuram Ustası' : level >= 45 ? 'Bilgi Avcısı' : 'Araştırmacı';
+      } else if (t1.includes('teknoloji') || t1.includes('yazılım')) {
+        baseNoun = level >= 75 ? 'Sistem Mimarı' : level >= 45 ? 'Mühendis' : 'Geliştirici';
+      } else if (t1.includes('zihin') || t1.includes('edebiyat') || t1.includes('akademik')) {
+        baseNoun = level >= 75 ? 'Bilge' : level >= 45 ? 'Stratejist' : 'Okur';
+      } else if (t1.includes('fiziksel') || t1.includes('sağlık') || t1.includes('beslenme')) {
+        baseNoun = level >= 75 ? 'Şampiyon' : level >= 45 ? 'Atlet' : 'Hareketçi';
+      } else if (t1.includes('yaratıcılık') || t1.includes('müzik') || t1.includes('hobi')) {
+        baseNoun = level >= 75 ? 'Üstat' : level >= 45 ? 'Tasarımcı' : 'Üretici';
+      } else if (t1.includes('disiplin') || t1.includes('uyku')) {
+        baseNoun = level >= 75 ? 'İrade Muhafızı' : level >= 45 ? 'Gözcü' : 'Nöbetçi';
+      } else if (t1.includes('finans') || t1.includes('kariyer')) {
+        baseNoun = level >= 75 ? 'Öncü' : level >= 45 ? 'Yönetici' : 'Girişimci';
+      } else if (t1.includes('dil') || t1.includes('iletişim') || t1.includes('sosyal')) {
+        baseNoun = level >= 75 ? 'Büyükelçi' : level >= 45 ? 'Hatip' : 'İletişimci';
+      } else if (t1.includes('doğa') || t1.includes('seyahat')) {
+        baseNoun = level >= 75 ? 'Ulu Kâşif' : level >= 45 ? 'Gezgin' : 'İz Sürücü';
+      } else if (t1.includes('ev')) {
+        baseNoun = level >= 75 ? 'Düzen Ustası' : level >= 45 ? 'Mimar' : 'Düzenleyici';
       } else {
-        baseNoun = level >= 62 ? 'Usta' : 'Aday';
+        baseNoun = level >= 60 ? 'Usta' : 'Aday';
       }
 
       const letter = (rank.code || 'F')[0];
       let prefix = 'Acemi';
-      if (letter === 'S') prefix = streak >= 14 ? 'Sınır Tanımaz' : level >= 97 ? 'Aşkın' : 'Zirve';
-      else if (letter === 'A') prefix = streak >= 14 ? 'Durdurulamaz' : 'Efsanevi';
-      else if (letter === 'B') prefix = streak >= 7 ? 'Sarsılmaz' : 'Seçkin';
-      else if (letter === 'C') prefix = streak >= 7 ? 'Kırılmaz' : 'Usta';
+      if (letter === 'S') prefix = streak >= 21 ? 'Ebedi' : streak >= 14 ? 'Sınır Tanımaz' : level >= 97 ? 'Aşkın' : 'Zirve';
+      else if (letter === 'A') prefix = streak >= 14 ? 'Durdurulamaz' : totalCompletions >= 40 ? 'Usta El' : 'Efsanevi';
+      else if (letter === 'B') prefix = streak >= 10 ? 'Sarsılmaz' : totalCompletions >= 25 ? 'Adanmış' : 'Seçkin';
+      else if (letter === 'C') prefix = streak >= 7 ? 'Kırılmaz' : totalCompletions >= 15 ? 'Azimli' : 'Usta';
       else if (letter === 'D') prefix = streak >= 5 ? 'İstikrarlı' : 'Disiplinli';
-      else if (letter === 'E') prefix = 'Kararlı';
+      else if (letter === 'E') prefix = totalCompletions >= 5 ? 'Kararlı' : 'İstekli';
       else prefix = level === 0 ? 'Yeni Başlayan' : 'Acemi';
 
-      const detailParts = [];
-      detailParts.push(`${catCount} kategori`);
-      detailParts.push(`${streak}g seri`);
+      const freqLabel = freqTop && (freqTop.completedCount || 0) > 0 ? ` · En sık: ${freqTop.name}` : '';
       return {
         title: `${prefix} ${baseNoun}`,
-        meta: detailParts.join(' · '),
+        meta: `${catCount} kategori · ${streak}g seri${freqLabel}`,
         tier: letter,
       };
     }
 
+    function getGoalAmountInDays(goal, numDays) {
+      const now = new Date();
+      let sum = 0;
+      let hasHistory = false;
+      if (state.dayGoalHistory) {
+        for (let i = 0; i < numDays; i += 1) {
+          const d = new Date(now);
+          d.setDate(now.getDate() - i);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const val = state.dayGoalHistory[key] && Number(state.dayGoalHistory[key][goal.id] || 0);
+          if (val > 0) {
+            sum += val;
+            hasHistory = true;
+          }
+        }
+      }
+      if (!hasHistory && (goal.progress || 0) > 0) {
+        sum = Number(goal.progress || 0);
+      }
+      return Math.round(sum * 10) / 10;
+    }
+
     function renderDashboardInsights() {
-      const totalItems = state.goals.filter((g) => (g.totalLogged || 0) > 0);
-      const weeklyItems = state.goals
-        .map((g) => ({ goal: g, weekly: getWeeklyGoalAmount(g) }))
-        .filter((x) => x.weekly > 0);
+      const weeklyTop = state.goals
+        .map((g) => ({ goal: g, amt: getGoalAmountInDays(g, 7) }))
+        .filter((x) => x.amt > 0)
+        .sort((a, b) => b.amt - a.amt)[0];
+
+      const monthlyTop = state.goals
+        .map((g) => ({ goal: g, amt: getGoalAmountInDays(g, 30) }))
+        .filter((x) => x.amt > 0)
+        .sort((a, b) => b.amt - a.amt)[0];
 
       if (state.goals.length === 0) {
         return `
           <section class="panel-card rounded-xl p-4 sm:p-5 mb-5">
-            <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
               <h2 class="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
                 <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
                 Bilgilendirme
               </h2>
-              <span class="text-[11px] text-slate-500">Haftalık & Toplam Özet</span>
+              <span class="text-[11px] text-slate-500">Haftalık & Aylık</span>
             </div>
-            <p class="text-xs text-slate-400">Hedef ekleyip ilerleme kaydettiğinde haftalık ve toplam özetlerin burada otomatik olarak görünecek.</p>
+            <p class="text-xs text-slate-400">Hedef ekleyip ilerleme kaydettiğinde en öne çıkan haftalık ve aylık özetin burada görünecek.</p>
           </section>
         `;
       }
 
+      const renderOne = (item, label, prefix, borderCls) => {
+        if (!item) {
+          return `
+            <div class="insight-card-box rounded-lg bg-[#080d16] border border-[#18253a] p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-300 mb-1.5">${label}</p>
+              <p class="text-xs text-slate-400">Bu dönem için henüz kayıtlı ilerleme yok.</p>
+            </div>
+          `;
+        }
+        const cat = getCategory(item.goal.categoryId);
+        const catLabel = cat ? escapeHtml(cat.name) : 'Genel';
+        const sub = item.goal.subtitle ? ` · ${escapeHtml(item.goal.subtitle)}` : '';
+        return `
+          <div class="insight-card-box rounded-lg bg-[#080d16] border border-[#18253a] p-3.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-300 mb-1.5">${label}</p>
+            <div class="border-l-2 ${borderCls} pl-2.5">
+              <p class="text-xs sm:text-sm font-medium text-slate-100">${formatInsightSentence(item.goal, item.amt, prefix)}</p>
+              <p class="text-[11px] text-slate-400">(${catLabel}) ${escapeHtml(item.goal.title)}${sub}</p>
+            </div>
+          </div>
+        `;
+      };
+
       return `
         <section class="panel-card rounded-xl p-4 sm:p-5 mb-5">
-          <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 class="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
               <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
               Bilgilendirme
             </h2>
-            <span class="text-[11px] text-slate-400">Son 1 hafta & tüm zamanlar</span>
+            <span class="text-[11px] text-slate-400">Öne çıkan 1 haftalık & 1 aylık özet</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div class="insight-card-box rounded-lg bg-[#080d16] border border-[#18253a] p-3.5">
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-300 mb-2">Son 1 Hafta</p>
-              ${weeklyItems.length === 0 ? `
-                <p class="text-xs text-slate-400">Son 1 haftada henüz kayıtlı ilerleme yok.</p>
-              ` : `
-                <div class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
-                  ${weeklyItems.map(({ goal, weekly }) => {
-                    const cat = getCategory(goal.categoryId);
-                    const catLabel = cat ? escapeHtml(cat.name) : 'Genel';
-                    const sub = goal.subtitle ? ` · ${escapeHtml(goal.subtitle)}` : '';
-                    return `
-                      <div class="border-l-2 border-blue-500/70 pl-2.5">
-                        <p class="text-xs sm:text-sm font-medium text-slate-100">${formatInsightSentence(goal, weekly, 'Son 1 haftada')}</p>
-                        <p class="text-[11px] text-slate-400">(${catLabel}) ${escapeHtml(goal.title)}${sub}</p>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `}
-            </div>
-
-            <div class="insight-card-box rounded-lg bg-[#080d16] border border-[#18253a] p-3.5">
-              <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-300 mb-2">Toplam İlerleme</p>
-              ${totalItems.length === 0 ? `
-                <p class="text-xs text-slate-400">Henüz toplam ilerleme kaydı bulunmuyor.</p>
-              ` : `
-                <div class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
-                  ${totalItems.map((goal) => {
-                    const cat = getCategory(goal.categoryId);
-                    const catLabel = cat ? escapeHtml(cat.name) : 'Genel';
-                    const sub = goal.subtitle ? ` · ${escapeHtml(goal.subtitle)}` : '';
-                    return `
-                      <div class="border-l-2 border-blue-400/60 pl-2.5">
-                        <p class="text-xs sm:text-sm font-medium text-slate-100">${formatInsightSentence(goal, goal.totalLogged || 0, 'Şu ana kadar toplam')}</p>
-                        <p class="text-[11px] text-slate-400">(${catLabel}) ${escapeHtml(goal.title)}${sub}</p>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              `}
-            </div>
+            ${renderOne(weeklyTop, 'Son 1 Hafta', 'Son 1 haftada', 'border-blue-500/70')}
+            ${renderOne(monthlyTop, 'Son 1 Ay', 'Son 1 ayda', 'border-blue-400/60')}
           </div>
         </section>
       `;
@@ -1284,11 +1373,13 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
         </section>
 
+        <div id="ergo-quick-slot"></div>
+
         ${renderDashboardInsights()}
 
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
           <!-- Radar Chart -->
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-7 flex flex-col">
+          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-12 flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div>
                 <h2 class="text-sm sm:text-base font-semibold" style="color: var(--text-strong); opacity: 1;">Kategori Radar Grafiği</h2>
@@ -1300,64 +1391,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
           </div>
 
-          <!-- Realistic Personality Analysis -->
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-medium text-slate-400">Kişilik Analizi</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-[#111e33] border border-[#223759] text-blue-300">Denge %${archetype.balanceScore}</span>
-              </div>
-              <h3 class="text-xl sm:text-2xl font-semibold text-slate-100 mb-1">${escapeHtml(archetype.name)}</h3>
-              <p class="text-xs font-medium text-blue-400 mb-3">${escapeHtml(archetype.subtitle)}</p>
-              <p class="archetype-desc text-sm leading-relaxed mb-4 rounded-lg bg-[#080d16] border border-[#223450] px-3.5 py-3" >${escapeHtml(archetype.description)}</p>
-
-              <div class="space-y-2 mb-4">
-                ${archetype.strengths.map((s) => `
-                  <div class="flex items-start gap-2 text-xs text-slate-300 bg-[#080d16] border border-[#19263b] rounded-lg px-3 py-2">
-                    <i data-lucide="check" class="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5"></i>
-                    <span>${escapeHtml(s)}</span>
-                  </div>
-                `).join('')}
-                <div class="flex items-start gap-2 text-xs text-slate-300 bg-[#080d16] border border-[#263854] rounded-lg px-3 py-2">
-                  <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
-                  <span>${escapeHtml(archetype.attention)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="rounded-lg bg-[#0f1a2b] border border-[#213554] px-3.5 py-2.5 text-xs text-slate-300">
-              <strong class="text-blue-300 font-medium">Öneri:</strong> ${escapeHtml(archetype.advice)}
-            </div>
-          </div>
         </section>
 
-        <!-- Cumulative Total Progress + Quick Tasks -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-5">
-            <div class="flex items-center justify-between mb-3.5">
-              <h3 class="text-sm font-semibold text-slate-100">Toplam İlerleme</h3>
-              <button data-goto-tab="progress" class="text-xs text-blue-400 hover:text-blue-300">Detay & Çetele →</button>
-            </div>
-            <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
-              ${state.goals.map((g) => {
-                const cat = getCategory(g.categoryId);
-                return `
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-[#080d16] border border-[#18253a] px-3 py-2.5">
-                    <div class="min-w-0">
-                      <p class="text-xs font-medium text-slate-200 truncate">${escapeHtml(g.title)}</p>
-                      <p class="text-[11px] text-slate-500 truncate">${g.subtitle ? `${escapeHtml(g.subtitle)} · ` : ''}${cat ? escapeHtml(cat.name) : 'Genel'}</p>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <span class="text-sm font-semibold text-blue-300">${formatNumber(g.totalLogged)}</span>
-                      <span class="text-[11px] text-slate-400 ml-1">${escapeHtml(g.unit)}</span>
-                    </div>
-                  </div>
-                `;
-              }).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
-            </div>
-          </div>
-
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-7">
+        <!-- Quick Update -->
+        <section class="grid grid-cols-1">
+          <div class="panel-card rounded-xl p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
               <h3 class="text-sm font-semibold text-slate-100">Hızlı Güncelleme</h3>
               <div class="flex items-center gap-2">
@@ -1403,7 +1441,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap w-full sm:w-auto justify-between sm:justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <input type="number" step="any" data-custom-input="${g.id}" placeholder="Miktar + Enter" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Sayı yazıp Enter'a bas (düşmek için -5 gibi)" />
+              <input type="number" step="any" data-custom-input="${g.id}" placeholder="Miktar" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Sayı yazıp Enter'a bas (düşmek için -5 gibi)" />
               <button data-progress-goal="${g.id}" data-step="-${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
               <button data-progress-goal="${g.id}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
             </div>
@@ -1555,7 +1593,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <span class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-bold bg-[#101e36] border border-[#2b4c7e] text-slate-100">
                   Lv.<span class="text-blue-300">${level}</span><span class="text-[11px] font-normal text-slate-400"> / 100</span>
                 </span>
-                <span class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-bold bg-[#111e33] border border-[#2b4c7e] text-blue-300">${rank.code} · ${rank.label}</span>
+                <span class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-bold bg-[#111e33] border border-[#2b4c7e] text-blue-300">${rank.code} ${rank.label}</span>
                 <span class="class-badge px-2.5 py-1 rounded-md text-xs font-semibold bg-[#0e1a2e] border border-[#243b5e] text-blue-200">${escapeHtml(playerClass.title)}</span>
               </div>
             </div>
@@ -1808,7 +1846,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         summaryText = `Bu hafta (Pzt–Paz): ${totalDone} görev tamamlama · ${activeDays} aktif gün`;
         tallyBodyHtml = `
           <div class="w-full h-full flex items-center">
-            <div class="grid grid-cols-7 gap-2 sm:gap-3 w-full">
+            <div class="grid grid-cols-7 gap-2 sm:gap-3 w-full px-[2px]">
               ${days.map((d) => `
                 <div class="flex flex-col items-center gap-1.5 min-w-0">
                   <span class="text-[10px] sm:text-xs font-medium ${d.isToday ? 'text-blue-300' : 'text-slate-500'} whitespace-nowrap">${d.dayName}</span>
@@ -1851,7 +1889,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         }
         summaryText = `Son 30 günde ${totalDone} görev tamamlama · ${activeDays} aktif gün`;
         tallyBodyHtml = `
-          <div class="grid grid-cols-6 sm:grid-cols-10 grid-rows-5 sm:grid-rows-3 gap-1.5 w-full h-full">
+          <div class="grid grid-cols-6 sm:grid-cols-10 grid-rows-5 sm:grid-rows-3 gap-1.5 w-full h-full p-[2px]">
             ${days.map((d) => `
               <div title="${d.label} · ${d.count} görev tamamlandı" class="gh-lvl-${d.lvl} ${d.isToday ? 'gh-today' : ''} rounded-md px-1 py-1 flex flex-col items-center justify-center text-center transition min-w-0">
                 <span class="text-[11px] sm:text-xs font-semibold leading-none ${d.lvl > 0 ? 'text-white' : 'text-slate-300'}">${d.dayNum}</span>
@@ -1875,6 +1913,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         let totalCompletions = 0;
         let lastMonthSeen = -1;
         let lastLabelCol = -10;
+        const firstMonthIdx = startMonday.getMonth();
 
         for (let w = 0; w < numWeeks; w += 1) {
           const col = [];
@@ -1889,11 +1928,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               activeDays += 1;
               totalCompletions += count;
             }
-            if (r === 0 && d.getMonth() !== lastMonthSeen) {
-              if (w - lastLabelCol >= 3) {
-                colMonthLabel = monthsTr[d.getMonth()];
-                lastLabelCol = w;
-              }
+            if (d.getDate() === 1 && (w - lastLabelCol >= 2)) {
+              colMonthLabel = monthsTr[d.getMonth()];
+              lastLabelCol = w;
               lastMonthSeen = d.getMonth();
             }
             let lvl = 0;
@@ -1914,29 +1951,32 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         }
 
         summaryText = `Son 52 haftada ${totalCompletions} görev tamamlama · ${activeDays} aktif gün`;
+        // Her 4 haftalık bloğu kendi başlığıyla tek bir grup olarak çiz — ay isimleri piksel bazında tam bloğun başından başlar
+        const blocks = [];
+        for (let i = 0; i < weeks.length; i += 4) {
+          const slice = weeks.slice(i, i + 4);
+          const blockIdx = Math.floor(i / 4);
+          const lbl = blockIdx < 12 ? monthsTr[(startMonday.getMonth() + blockIdx) % 12] : '';
+          blocks.push({ lbl, cols: slice, isLast: i + 4 >= weeks.length });
+        }
         tallyBodyHtml = `
           <div class="overflow-x-auto w-full h-full flex items-center">
-            <div class="w-full min-w-[700px] lg:min-w-0">
-              <div class="grid gap-[3px] pl-8 text-[10px] text-slate-500 h-4 mb-1" style="grid-template-columns: repeat(${numWeeks}, minmax(0, 1fr));">
-                ${monthLabels.map((m) => `<span class="overflow-visible whitespace-nowrap leading-none">${m}</span>`).join('')}
-              </div>
-              <div class="flex gap-1.5 w-full h-[142px]">
-                <div class="flex flex-col justify-between text-[10px] text-slate-500 w-6 shrink-0 py-[1px] select-none">
-                  <span>Pzt</span>
-                  <span>Çar</span>
-                  <span>Cum</span>
+            <div class="flex gap-[5px] w-full min-w-[720px] lg:min-w-0 px-[2px] py-[2px] h-[162px]">
+              ${blocks.map((blk) => `
+                <div class="flex-1 flex flex-col min-w-0 ${blk.isLast ? '' : 'pr-[5px] border-r border-slate-400/20'}">
+                  <div class="text-[10px] text-slate-500 h-4 mb-1.5 leading-none whitespace-nowrap">${blk.lbl}</div>
+                  <div class="grid grid-cols-4 gap-[3px] flex-1 min-h-0">
+                    ${blk.cols.map((col) => `
+                      <div class="grid grid-rows-7 gap-[3px] min-w-0 h-full">
+                        ${col.map((cell) => cell.isFuture
+                          ? `<div class="rounded-[2px] opacity-20 bg-transparent border border-transparent"></div>`
+                          : `<div title="${cell.label} · ${cell.count} görev tamamlandı" class="w-full h-full rounded-[3px] gh-lvl-${cell.lvl} ${cell.isToday ? 'gh-today' : ''} transition hover:scale-110"></div>`
+                        ).join('')}
+                      </div>
+                    `).join('')}
+                  </div>
                 </div>
-                <div class="grid gap-[3px] flex-1 w-full h-full" style="grid-template-columns: repeat(${numWeeks}, minmax(0, 1fr));">
-                  ${weeks.map((col) => `
-                    <div class="grid grid-rows-7 gap-[3px] min-w-0 h-full">
-                      ${col.map((cell) => cell.isFuture
-                        ? `<div class="rounded-[2px] opacity-20 bg-transparent border border-transparent"></div>`
-                        : `<div title="${cell.label} · ${cell.count} görev tamamlandı" class="w-full h-full rounded-[3px] gh-lvl-${cell.lvl} ${cell.isToday ? 'gh-today' : ''} transition hover:scale-110"></div>`
-                      ).join('')}
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
+              `).join('')}
             </div>
           </div>
         `;
@@ -1960,7 +2000,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               </div>
             </div>
 
-            <div class="h-[172px] w-full overflow-hidden">
+            <div class="h-[180px] w-full overflow-hidden p-1">
               ${tallyBodyHtml}
             </div>
 
@@ -2295,7 +2335,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function render() {
       const level = getPlayerLevel();
       const rank = getRank(level);
-      document.getElementById('header-rank-pill').textContent = `Lv.${level} · ${rank.code}`;
+      document.getElementById('header-rank-pill').textContent = `Lv.${level} ${rank.code}`;
       const now = new Date();
       const dd = String(now.getDate()).padStart(2, '0');
       const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -2327,6 +2367,15 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       try {
       if (activeTab === 'dashboard') {
         container.innerHTML = renderDashboard();
+        // Ergonomik düzen: Hızlı Güncelleme kutusunu doğrudan üst KPI kartlarının altına taşı
+        const ergoSlot = document.getElementById('ergo-quick-slot');
+        const quickHeading = Array.from(container.querySelectorAll('h3')).find((h) => h.textContent.trim() === 'Hızlı Güncelleme');
+        const quickCard = quickHeading ? quickHeading.closest('.panel-card') : null;
+        if (ergoSlot && quickCard) {
+          quickCard.classList.remove('lg:col-span-5', 'lg:col-span-7');
+          quickCard.classList.add('mb-5');
+          ergoSlot.replaceWith(quickCard);
+        }
         renderRadarChart();
       } else if (activeTab === 'progress') {
         container.innerHTML = renderProgressView();
@@ -2577,8 +2626,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           detectedCat = {
             id: uid('cat'),
             name: newName,
-            power: 35,
-            peakPower: 35,
+            power: 10,
+            peakPower: 10,
             lastCompletedDay: state.simDay,
             decayRate: 3.0,
             streak: 0,
@@ -2594,8 +2643,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           detectedCat = {
             id: uid('cat'),
             name: presetName,
-            power: 35,
-            peakPower: 35,
+            power: 10,
+            peakPower: 10,
             lastCompletedDay: state.simDay,
             decayRate: 1.2,
             streak: 0,
@@ -2614,8 +2663,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           detectedCat = {
             id: uid('cat'),
             name: fallbackName,
-            power: 35,
-            peakPower: 35,
+            power: 10,
+            peakPower: 10,
             lastCompletedDay: state.simDay,
             decayRate: 1.2,
             streak: 0,
@@ -3030,6 +3079,17 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         closeAuthModal();
         showToast('Hesabın ve tüm verilerin kalıcı olarak silindi.');
         render();
+      });
+    }
+
+    const delConfirmCancelBtn = document.getElementById('btn-del-confirm-cancel');
+    const delConfirmOkBtn = document.getElementById('btn-del-confirm-ok');
+    if (delConfirmCancelBtn) delConfirmCancelBtn.addEventListener('click', closeDeleteConfirm);
+    if (delConfirmOkBtn) {
+      delConfirmOkBtn.addEventListener('click', () => {
+        const fn = pendingDeleteAction;
+        closeDeleteConfirm();
+        if (typeof fn === 'function') fn();
       });
     }
 

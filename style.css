@@ -157,11 +157,7 @@
     html.light .bg-black\/20 {
       background-color: rgba(255, 255, 255, 0.25) !important;
     }
-    html.light .archetype-desc {
-      color: #1e293b !important;
-      background-color: #f8fafc !important;
-      border-color: #cbd5e1 !important;
-    }
+    html.light
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -368,11 +364,7 @@
     html.light .gh-lvl-2 .text-blue-100,
     html.light .gh-lvl-3 .text-blue-100,
     html.light .gh-lvl-4 .text-blue-100 { color: #ffffff !important; }
-    html.light .archetype-desc {
-      color: #1e293b !important;
-      background-color: #f8fafc !important;
-      border-color: #cbd5e1 !important;
-    }
+    html.light
     html.light nav.hidden.md\:flex {
       background-color: #ffffff !important;
       border-color: #cbd5e1 !important;
@@ -385,3 +377,35 @@
     html.light .btn-secondary:hover {
       background-color: #f1f5f9 !important;
     }
+
+    .archetype-desc {
+      color: #e2e8f0 !important;
+      background-color: #101722 !important;
+      border-color: #253347 !important;
+    }
+    html.dark .archetype-desc {
+      color: #e2e8f0 !important;
+      background-color: #101722 !important;
+      border-color: #253347 !important;
+    }
+    html.light .archetype-desc {
+      color: #1e293b !important;
+      background-color: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+    }
+
+    /* Guaranteed high-contrast numbers & labels inside Hafta / Ay çetele tiles */
+    html.dark .gh-lvl-0 { background-color: #101722 !important; border-color: #253347 !important; color: #e2e8f0 !important; }
+    html.dark .gh-lvl-0 > span:first-child { color: #e2e8f0 !important; }
+    html.dark .gh-lvl-0 > span:last-child { color: #94a3b8 !important; }
+    html.dark .gh-lvl-1 > span,
+    html.dark .gh-lvl-2 > span,
+    html.dark .gh-lvl-3 > span,
+    html.dark .gh-lvl-4 > span { color: #ffffff !important; }
+
+    html.light .gh-lvl-0 > span:first-child { color: #0f172a !important; }
+    html.light .gh-lvl-0 > span:last-child { color: #475569 !important; }
+    html.light .gh-lvl-1 > span { color: #1e3a8a !important; }
+    html.light .gh-lvl-2 > span,
+    html.light .gh-lvl-3 > span,
+    html.light .gh-lvl-4 > span { color: #ffffff !important; }
