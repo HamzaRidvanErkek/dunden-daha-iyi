@@ -1494,11 +1494,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             <div class="flex items-center gap-2 flex-wrap mb-0.5">
               <span class="text-sm font-medium ${done ? 'text-blue-200' : 'text-slate-100'} truncate">${escapeHtml(g.title)}</span>
               <span class="text-[10px] px-2 py-0.5 rounded bg-[#111e33] border border-[#223759] text-blue-300">${escapeHtml(cat.name)}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#101827] text-slate-400">${g.frequency === 'daily' ? 'Günlük' : 'Haftalık'}</span>
             </div>
             ${g.subtitle ? `<p class="text-xs text-slate-400 mb-1 truncate">${escapeHtml(g.subtitle)}</p>` : ''}
             <div class="flex items-center gap-3 flex-wrap text-xs text-slate-400">
-              <span>Dönem: <strong class="text-slate-200 font-medium">${formatNumber(g.progress)} / ${formatNumber(g.target)}</strong> ${escapeHtml(g.unit)}</span>
+              <span>${g.frequency === 'daily' ? 'Günlük' : 'Haftalık'}: <strong class="text-slate-200 font-medium">${formatNumber(g.progress)} / ${formatNumber(g.target)}</strong> ${escapeHtml(g.unit)}</span>
               <span class="text-blue-300">Toplam: ${formatNumber(g.totalLogged)} ${escapeHtml(g.unit)}</span>
             </div>
             <div class="mt-2 h-1.5 rounded-full bg-[#152236] overflow-hidden">
@@ -1508,7 +1507,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap w-full sm:w-auto justify-between sm:justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <input type="number" step="any" data-custom-input="${g.id}" placeholder="Miktar" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Sayı yazıp Enter'a bas (düşmek için -5 gibi)" />
+              <input type="number" step="any" data-custom-input="${g.id}" placeholder="Miktar" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Mevcut miktarı yazıp Enter'a bas (sıfırlamak için 0)" />
               <button data-progress-goal="${g.id}" data-step="-${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
               <button data-progress-goal="${g.id}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
             </div>
@@ -1966,13 +1965,14 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
         `;
       } else {
-        // 52-week full-width GitHub contribution heatmap inside strict fixed height
-        const numWeeks = 52;
-        const dowToday = (now.getDay() + 6) % 7;
-        const endSunday = new Date(now);
-        endSunday.setDate(now.getDate() + (6 - dowToday));
-        const startMonday = new Date(endSunday);
-        startMonday.setDate(endSunday.getDate() - (numWeeks * 7 - 1));
+        // Bulunulan yılın Ocak ayından Aralık ayına kadar tam 12 aylık çetele
+        const jan1 = new Date(now.getFullYear(), 0, 1);
+        const dowJan1 = (jan1.getDay() + 6) % 7;
+        const startMonday = new Date(jan1);
+        startMonday.setDate(jan1.getDate() - dowJan1);
+        const dec31 = new Date(now.getFullYear(), 11, 31);
+        const totalDaysSpan = Math.ceil((dec31 - startMonday) / 86400000) + 1;
+        const numWeeks = Math.ceil(totalDaysSpan / 7);
 
         const weeks = [];
         const monthLabels = [];
@@ -2017,22 +2017,22 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           weeks.push(col);
         }
 
-        summaryText = `Son 52 haftada ${totalCompletions} görev tamamlama · ${activeDays} aktif gün`;
-        // Her 4 haftalık bloğu kendi başlığıyla tek bir grup olarak çiz — ay isimleri piksel bazında tam bloğun başından başlar
+        summaryText = `${now.getFullYear()} yılı: ${totalCompletions} görev tamamlama · ${activeDays} aktif gün`;
+        // Tam 12 ay bloğu (Oca -> Ara): fazla 13. blok yok, kalan son haftalar Ara bloğunun içine dengeli yerleşir
         const blocks = [];
-        for (let i = 0; i < weeks.length; i += 4) {
-          const slice = weeks.slice(i, i + 4);
-          const blockIdx = Math.floor(i / 4);
-          const lbl = blockIdx < 12 ? monthsTr[(startMonday.getMonth() + blockIdx) % 12] : '';
-          blocks.push({ lbl, cols: slice, isLast: i + 4 >= weeks.length });
+        for (let b = 0; b < 12; b += 1) {
+          const startIdx = b * 4;
+          const endIdx = b === 11 ? weeks.length : (b + 1) * 4;
+          const slice = weeks.slice(startIdx, endIdx);
+          blocks.push({ lbl: monthsTr[b], cols: slice, isLast: b === 11, colCount: slice.length });
         }
         tallyBodyHtml = `
           <div class="overflow-x-auto w-full h-full flex items-center">
             <div class="flex gap-[5px] w-full min-w-[720px] lg:min-w-0 px-[2px] py-[2px] h-[162px]">
               ${blocks.map((blk) => `
-                <div class="flex-1 flex flex-col min-w-0 ${blk.isLast ? '' : 'pr-[5px] border-r border-slate-400/20'}">
+                <div class="flex flex-col min-w-0 ${blk.isLast ? '' : 'pr-[5px] border-r border-slate-400/20'}" style="flex: ${blk.colCount} 1 0%;">
                   <div class="text-[10px] text-slate-500 h-4 mb-1.5 leading-none whitespace-nowrap">${blk.lbl}</div>
-                  <div class="grid grid-cols-4 gap-[3px] flex-1 min-h-0">
+                  <div class="grid gap-[3px] flex-1 min-h-0" style="grid-template-columns: repeat(${blk.colCount}, minmax(0, 1fr));">
                     ${blk.cols.map((col) => `
                       <div class="grid grid-rows-7 gap-[3px] min-w-0 h-full">
                         ${col.map((cell) => cell.isFuture
@@ -2546,12 +2546,22 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           if (e.key === 'Enter') {
             e.preventDefault();
             const id = inp.dataset.customInput;
-            const val = Number(inp.value);
-            if (!val || val === 0) {
-              showToast('Lütfen geçerli bir miktar gir.');
+            const raw = inp.value.trim();
+            if (raw === '' || isNaN(Number(raw)) || Number(raw) < 0) {
+              showToast('Lütfen 0 veya pozitif bir miktar gir.');
               return;
             }
-            logGoalProgress(id, val);
+            const goal = state.goals.find((g) => g.id === id);
+            if (!goal) return;
+            const targetVal = Math.round(Number(raw) * 10) / 10;
+            const currentVal = Number(goal.progress || 0);
+            const delta = Math.round((targetVal - currentVal) * 10) / 10;
+            if (delta === 0) {
+              showToast(`"${goal.title}" zaten ${formatNumber(currentVal)} ${goal.unit}.`);
+              inp.value = '';
+              return;
+            }
+            logGoalProgress(id, delta);
           }
         });
       });
