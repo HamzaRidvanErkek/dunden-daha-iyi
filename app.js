@@ -235,6 +235,31 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         totalLogged: typeof g.totalLogged === 'number' ? g.totalLogged : (g.progress || 0),
         targetChangedOnDay: typeof g.targetChangedOnDay === 'number' ? g.targetChangedOnDay : curDay,
       }));
+      // Daha önce silinmiş hedeflerden kalan sahipsiz ilerleme izlerini açılışta otomatik temizle
+      if (raw.goals.length === 0) {
+        raw.dayHistory = {};
+        raw.dayGoalHistory = {};
+        raw.globalStreak = 0;
+        raw.totalXp = 0;
+        raw.lastAllCompletedDay = null;
+      } else {
+        const validGoalIds = new Set(raw.goals.map((g) => g.id));
+        Object.keys(raw.dayGoalHistory).forEach((dateKey) => {
+          const dayMap = raw.dayGoalHistory[dateKey];
+          if (!dayMap || typeof dayMap !== 'object') {
+            delete raw.dayGoalHistory[dateKey];
+            return;
+          }
+          Object.keys(dayMap).forEach((gid) => {
+            if (!validGoalIds.has(gid)) delete dayMap[gid];
+          });
+          if (Object.keys(dayMap).length === 0) delete raw.dayGoalHistory[dateKey];
+        });
+        // Herhangi bir tarihte aktif hedeflerin tamamlanma sayısı yoksa eski sıfırlanmamış çetele kalıntısını temizle
+        Object.keys(raw.dayHistory).forEach((dateKey) => {
+          if ((raw.dayHistory[dateKey] || 0) <= 0) delete raw.dayHistory[dateKey];
+        });
+      }
       return raw;
     }
 
@@ -936,7 +961,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (!g) return;
       openDeleteConfirm(
         'Hedefi Sil',
-        `"${g.title}" hedefi ve bu hedefe ait ilerleme geçmişi kalıcı olarak silinecek. Bu kategoride başka hedef kalmazsa kategori de otomatik kaldırılır. Emin misin?`,
+        `"${g.title}" hedefi silinirse bu hedefe ait tüm ilerleme kalıcı olarak kaybolacaktır. Bu kategoride başka hedef kalmazsa kategori de otomatik kaldırılır. Emin misin?`,
         () => {
           state.goals = state.goals.filter((x) => x.id !== goalId);
           purgeGoalProgressHistory(g);
