@@ -891,15 +891,56 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
+    function purgeGoalProgressHistory(goal) {
+      if (!goal) return;
+      // 1) dayGoalHistory içindeki bu hedefe ait tüm günlük miktar kayıtlarını temizle
+      if (state.dayGoalHistory && typeof state.dayGoalHistory === 'object') {
+        Object.keys(state.dayGoalHistory).forEach((dateKey) => {
+          const dayMap = state.dayGoalHistory[dateKey];
+          if (dayMap && Object.prototype.hasOwnProperty.call(dayMap, goal.id)) {
+            const val = Number(dayMap[goal.id] || 0);
+            delete dayMap[goal.id];
+            if (Object.keys(dayMap).length === 0) {
+              delete state.dayGoalHistory[dateKey];
+            }
+            // Eğer bu hedef o gün hedefini doldurduysa çetele sayısından da düş
+            if (val >= (goal.target || 1) && state.dayHistory && state.dayHistory[dateKey]) {
+              const nextCnt = Math.max(0, state.dayHistory[dateKey] - 1);
+              if (nextCnt > 0) state.dayHistory[dateKey] = nextCnt;
+              else delete state.dayHistory[dateKey];
+            }
+          }
+        });
+      }
+      // 2) Bugün tamamlandı olarak işaretliyse bugünün çetele sayısını kesin olarak düşür
+      if (goal.completedOnDay === state.simDay && state.dayHistory) {
+        const todayKey = getTodayIso();
+        const nextCnt = Math.max(0, (state.dayHistory[todayKey] || 1) - 1);
+        if (nextCnt > 0) state.dayHistory[todayKey] = nextCnt;
+        else delete state.dayHistory[todayKey];
+      }
+      // 3) Hiç hedef kalmadıysa çetele, grafik geçmişi, seri ve XP'yi tertemiz sıfırla
+      if (state.goals.length === 0) {
+        state.dayHistory = {};
+        state.dayGoalHistory = {};
+        state.globalStreak = 0;
+        state.totalXp = 0;
+        state.lastAllCompletedDay = null;
+      } else {
+        updateGlobalStreakOnChange();
+      }
+    }
+
     function deleteGoal(goalId) {
       const g = state.goals.find((x) => x.id === goalId);
       if (!g) return;
       openDeleteConfirm(
         'Hedefi Sil',
-        `"${g.title}" hedefi kalıcı olarak silinecek. Bu kategoride başka hedef kalmazsa kategori de otomatik kaldırılır. Emin misin?`,
+        `"${g.title}" hedefi ve bu hedefe ait ilerleme geçmişi kalıcı olarak silinecek. Bu kategoride başka hedef kalmazsa kategori de otomatik kaldırılır. Emin misin?`,
         () => {
           state.goals = state.goals.filter((x) => x.id !== goalId);
-          addLog(`Hedef silindi: "${g.title}".`, 'info');
+          purgeGoalProgressHistory(g);
+          addLog(`Hedef ve ilerleme geçmişi silindi: "${g.title}".`, 'info');
           cleanupEmptyCategory(g.categoryId);
           saveState();
           render();
@@ -910,14 +951,15 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function deleteCategory(catId) {
       const cat = getCategory(catId);
       if (!cat) return;
-      const goalCount = state.goals.filter((g) => g.categoryId === catId).length;
+      const catGoals = state.goals.filter((g) => g.categoryId === catId);
       openDeleteConfirm(
         'Kategoriyi Sil',
-        `"${cat.name}" kategorisi ve içindeki ${goalCount} hedef kalıcı olarak silinecek. Emin misin?`,
+        `"${cat.name}" kategorisi ve içindeki ${catGoals.length} hedef (tüm ilerleme geçmişleriyle birlikte) kalıcı olarak silinecek. Emin misin?`,
         () => {
           state.categories = state.categories.filter((c) => c.id !== catId);
           state.goals = state.goals.filter((g) => g.categoryId !== catId);
-          addLog(`Kategori kaldırıldı: ${cat.name}.`, 'info');
+          catGoals.forEach((g) => purgeGoalProgressHistory(g));
+          addLog(`Kategori ve bağlı ilerleme kayıtları kaldırıldı: ${cat.name}.`, 'info');
           saveState();
           render();
         }
