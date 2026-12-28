@@ -409,3 +409,18 @@
     html.light .gh-lvl-2 > span,
     html.light .gh-lvl-3 > span,
     html.light .gh-lvl-4 > span { color: #ffffff !important; }
+  
+    .goal-dragging {
+      opacity: 0.45;
+      border-style: dashed !important;
+    }
+    .goal-drag-over {
+      border-color: #3b82f6 !important;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+    }
+    html.light input[type="date"] {
+      color-scheme: light;
+    }
+    html:not(.light) input[type="date"] {
+      color-scheme: dark;
+    }
