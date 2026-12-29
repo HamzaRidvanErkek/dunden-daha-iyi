@@ -201,6 +201,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     let simSelectedGoals = {};
     let questSelectedDate = null;
     let draggedGoalId = null;
+    const expandedCategoryIds = new Set();
 
     function parseIsoDate(iso) {
       if (!iso || typeof iso !== 'string') {
@@ -846,6 +847,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         if (isToday) goal.progress = newProgress;
         recordDayGoalAmount(goal.id, -sub, dKey);
 
+        const prevPartialXp = getProportionalGoalXp(goal, prevProgress);
+        const newPartialXp = getProportionalGoalXp(goal, newProgress);
+        const xpDrop = Math.max(0, prevPartialXp - newPartialXp);
+
         if (wasCompleted) {
           if (newProgress < goal.target) {
             const gain = typeof goal.lastPowerGainApplied === 'number' && isToday ? goal.lastPowerGainApplied : getGoalPowerGain(goal, prevProgress);
@@ -857,7 +862,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             cat.power = Math.max(5, Math.round((cat.power - gain) * 100) / 100);
             cat.streak = Math.max(0, (cat.streak || 0) - 1);
             cat.completedCount = Math.max(0, (cat.completedCount || 0) - 1);
-            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(gain * 20));
+            state.totalXp = Math.max(0, (state.totalXp || 0) - xpDrop);
             if (state.dayHistory && state.dayHistory[dKey]) {
               const nextCnt = Math.max(0, (state.dayHistory[dKey] || 1) - 1);
               if (nextCnt > 0) state.dayHistory[dKey] = nextCnt;
@@ -870,8 +875,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             const diff = Math.max(0, Math.round((oldGain - newGain) * 100) / 100);
             if (isToday) goal.lastPowerGainApplied = newGain;
             cat.power = Math.max(5, Math.round((cat.power - diff) * 100) / 100);
-            state.totalXp = Math.max(0, (state.totalXp || 0) - Math.round(diff * 15));
+            state.totalXp = Math.max(0, (state.totalXp || 0) - xpDrop);
           }
+        } else if (xpDrop > 0) {
+          state.totalXp = Math.max(0, (state.totalXp || 0) - xpDrop);
         }
         addLog(`"${goal.title}" (${formatDateTr(dKey)}): -${formatNumber(sub)} ${goal.unit} azaltıldı (${formatNumber(newProgress)}/${formatNumber(goal.target)}, Toplam: ${formatNumber(goal.totalLogged)}).`, 'info');
         showToast(`${isToday ? '' : formatDateTr(dKey) + ' · '}-${formatNumber(sub)} ${goal.unit} düzeltildi.`);
@@ -885,30 +892,36 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (isToday) goal.progress = newProgress;
       recordDayGoalAmount(goal.id, numericAmount, dKey);
 
+      const partialXpDelta = Math.max(0, getProportionalGoalXp(goal, newProgress) - getProportionalGoalXp(goal, prevProgress));
+
       if (!wasCompleted && newProgress >= goal.target) {
         if (isToday) {
           goal.lastProgressBeforeComplete = prevProgress;
           goal.lastAddedOnComplete = numericAmount;
         }
-        finalizeGoalCompletion(goal, cat, false, dKey);
+        // Önceki kısmi TP zaten eklendiği için tamamlanırken yalnızca kalan farkı ekle
+        finalizeGoalCompletion(goal, cat, false, dKey, prevProgress);
       } else if (wasCompleted) {
         const oldGain = typeof goal.lastPowerGainApplied === 'number' ? goal.lastPowerGainApplied : getGoalPowerGain(goal, prevProgress);
         const newGain = getGoalPowerGain(goal, newProgress);
         const extraGain = Math.max(0, Math.round((newGain - oldGain) * 100) / 100);
-        goal.lastPowerGainApplied = newGain;
-        goal.lastAddedOnComplete = Math.round(((goal.lastAddedOnComplete || 0) + numericAmount) * 10) / 10;
+        if (isToday) {
+          goal.lastPowerGainApplied = newGain;
+          goal.lastAddedOnComplete = Math.round(((goal.lastAddedOnComplete || 0) + numericAmount) * 10) / 10;
+        }
         if (extraGain > 0) {
           cat.power = Math.min(100, Math.round((cat.power + extraGain) * 100) / 100);
           if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
-          state.totalXp = (state.totalXp || 0) + Math.round(extraGain * 15);
         }
-        addLog(`"${goal.title}": fazladan +${formatNumber(numericAmount)} ${goal.unit} (${formatNumber(goal.progress)}/${formatNumber(goal.target)}) → ${cat.name} +${formatNumber(extraGain)} ek puan.`, 'gain');
-        showToast(extraGain > 0 ? `Ekstra +${formatNumber(numericAmount)} ${goal.unit} (+${formatNumber(extraGain)} puan)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
+        if (partialXpDelta > 0) state.totalXp = (state.totalXp || 0) + partialXpDelta;
+        addLog(`"${goal.title}" (${formatDateTr(dKey)}): fazladan +${formatNumber(numericAmount)} ${goal.unit} (${formatNumber(newProgress)}/${formatNumber(goal.target)}) → +${partialXpDelta} TP.`, 'gain');
+        showToast(partialXpDelta > 0 ? `+${formatNumber(numericAmount)} ${goal.unit} (+${partialXpDelta} TP)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
         saveState();
         render();
       } else {
-        addLog(`"${goal.title}": +${formatNumber(numericAmount)} ${goal.unit} eklendi (${formatNumber(goal.progress)}/${formatNumber(goal.target)}).`, 'gain');
-        showToast(`+${formatNumber(numericAmount)} ${goal.unit} kaydedildi.`);
+        if (partialXpDelta > 0) state.totalXp = (state.totalXp || 0) + partialXpDelta;
+        addLog(`"${goal.title}" (${formatDateTr(dKey)}): +${formatNumber(numericAmount)} ${goal.unit} eklendi (${formatNumber(newProgress)}/${formatNumber(goal.target)}) → +${partialXpDelta} TP.`, 'info');
+        showToast(partialXpDelta > 0 ? `+${formatNumber(numericAmount)} ${goal.unit} (+${partialXpDelta} TP)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
         saveState();
         render();
       }
@@ -921,6 +934,21 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       // 1 hedef -> 1.0x | 2 -> 1.6x toplam (0.8x/hedef) | 3 -> 2.2x | 4 -> 2.8x (her zaman 1 hedefliden yüksek, doğrusaldan az)
       const totalFactor = 1 + (n - 1) * 0.6;
       return totalFactor / n;
+    }
+
+    function getProportionalGoalXp(goal, progressVal) {
+      if (!goal || !goal.target || goal.target <= 0) return 0;
+      const fullGain = getGoalPowerGain(goal, goal.target);
+      const fullXp = Math.round(fullGain * 20);
+      const p = Math.max(0, Number(progressVal || 0));
+      if (p <= 0) return 0;
+      const ratio = Math.min(1, p / goal.target);
+      let xp = Math.round(fullXp * ratio);
+      if (p > goal.target) {
+        const extraGain = Math.max(0, getGoalPowerGain(goal, p) - fullGain);
+        xp += Math.round(extraGain * 15);
+      }
+      return xp;
     }
 
     function getGoalPowerGain(goal, amountDone = null) {
@@ -978,7 +1006,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return true;
     }
 
-    function finalizeGoalCompletion(goal, cat, silent = false, targetDate = null) {
+    function finalizeGoalCompletion(goal, cat, silent = false, targetDate = null, prevProgOverride = null) {
       const todayKey = getTodayIso();
       const dKey = targetDate || todayKey;
       const isToday = dKey === todayKey;
@@ -987,14 +1015,16 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         cat.lastCompletedDay = state.simDay;
       }
       setGoalCompletedFlag(goal.id, dKey, true);
-      const gain = getGoalPowerGain(goal, isToday ? (goal.progress || goal.target) : goal.target);
+      const finalProg = isToday ? (goal.progress || goal.target) : goal.target;
+      const gain = getGoalPowerGain(goal, finalProg);
       if (isToday) goal.lastPowerGainApplied = gain;
       cat.power = Math.min(100, Math.round((cat.power + gain) * 100) / 100);
       if (cat.power > (cat.peakPower || 0)) cat.peakPower = cat.power;
       cat.streak = (cat.streak || 0) + 1;
       cat.completedCount = (cat.completedCount || 0) + 1;
 
-      const xpEarned = Math.round(gain * 20);
+      const prevP = typeof prevProgOverride === 'number' ? prevProgOverride : (typeof goal.lastProgressBeforeComplete === 'number' ? goal.lastProgressBeforeComplete : 0);
+      const xpEarned = Math.max(0, getProportionalGoalXp(goal, finalProg) - getProportionalGoalXp(goal, prevP));
       state.totalXp = (state.totalXp || 0) + xpEarned;
 
       if (isToday) updateGlobalStreakOnChange();
@@ -1397,27 +1427,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function formatInsightSentence(goal, amount, prefix) {
-      const t = (goal.title || '').toLocaleLowerCase('tr-TR');
-      const u = (goal.unit || '').toLocaleLowerCase('tr-TR');
+      const titleSafe = escapeHtml(goal.title || 'Hedef');
       const amtStr = formatNumber(amount);
       const unitStr = escapeHtml(goal.unit || 'adet');
-      if (t.includes('koş')) return `${prefix} ${amtStr} ${unitStr} koştun`;
-      if (t.includes('yürü')) return `${prefix} ${amtStr} ${unitStr} yürüdün`;
-      if (t.includes('yüz')) return `${prefix} ${amtStr} ${unitStr} yüzdün`;
-      if (t.includes('kitap') && (t.includes('oku') || u.includes('sayfa'))) return `${prefix} ${amtStr} ${unitStr} kitap okudun`;
-      if (t.includes('oku')) return `${prefix} ${amtStr} ${unitStr} okudun`;
-      if (t.includes('kod') || (t.includes('yaz') && u.includes('satır'))) return `${prefix} ${amtStr} ${unitStr} kod yazdın`;
-      if (t.includes('yaz')) return `${prefix} ${amtStr} ${unitStr} yazdın`;
-      if (t.includes('su')) return `${prefix} ${amtStr} ${unitStr} su içtin`;
-      if (t.includes('uyku') || t.includes('uyu')) return `${prefix} ${amtStr} ${unitStr} uyudun`;
-      if (t.includes('soru') || t.includes('test') || t.includes('çöz')) return `${prefix} ${amtStr} ${unitStr} çözdün`;
-      if (t.includes('dinle')) return `${prefix} ${amtStr} ${unitStr} dinledin`;
-      if (t.includes('izle')) return `${prefix} ${amtStr} ${unitStr} izledin`;
-      if (t.includes('çalış') || t.includes('ders')) return `${prefix} ${amtStr} ${unitStr} çalıştın`;
-      if (t.includes('bisiklet')) return `${prefix} ${amtStr} ${unitStr} bisiklet sürdün`;
-      if (t.includes('meditasyon')) return `${prefix} ${amtStr} ${unitStr} meditasyon yaptın`;
-      if (t.includes('şınav') || t.includes('mekik') || t.includes('squat')) return `${prefix} ${amtStr} ${unitStr} yaptın`;
-      return `${prefix} ${amtStr} ${unitStr} tamamladın`;
+      return `${prefix} <strong>${titleSafe}</strong> · ${amtStr} ${unitStr}`;
     }
 
     function computePlayerClass(level, rank, streak) {
@@ -1522,10 +1535,14 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         .filter((x) => x.amt > 0)
         .sort((a, b) => b.amt - a.amt)[0];
 
-      const monthlyTop = state.goals
+      const monthlyCandidates = state.goals
         .map((g) => ({ goal: g, amt: getGoalAmountInDays(g, 30) }))
         .filter((x) => x.amt > 0)
-        .sort((a, b) => b.amt - a.amt)[0];
+        .sort((a, b) => b.amt - a.amt);
+      // Hafta ve Ay bilgilendirmesinde mümkün olduğunca aynı hedefi gösterme
+      const monthlyTop = (weeklyTop
+        ? monthlyCandidates.find((x) => x.goal.id !== weeklyTop.goal.id)
+        : monthlyCandidates[0]) || null;
 
       if (state.goals.length === 0) {
         return `
@@ -1697,7 +1714,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               </div>
             </div>
             <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
-              ${state.goals.map((g) => renderGoalRow(g, true)).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
+              ${state.goals.filter((g) => g.frequency === 'daily' || !isGoalCompletedOnDate(g, getTodayIso())).map((g) => renderGoalRow(g, true)).join('') || (state.goals.length > 0 ? '<p class="text-xs text-slate-500">Bu dönemde yapılacak aktif hedef kalmadı.</p>' : '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>')}
             </div>
           </div>
         </section>
@@ -1715,9 +1732,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const step = 5;
 
       return `
-        <div ${!compact ? `draggable="true" data-goal-drag="${g.id}"` : ''} class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+        <div ${!compact ? `data-goal-drag="${g.id}"` : ''} class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
           <div class="min-w-0 flex-1 flex items-start gap-2">
-            ${!compact ? `<span class="mt-0.5 text-slate-500 hover:text-slate-300 cursor-grab active:cursor-grabbing shrink-0 select-none" title="Sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>` : ''}
+            ${!compact ? `<span data-goal-drag-handle="${g.id}" class="mt-0.5 p-1 -ml-1 rounded text-slate-400 hover:text-blue-300 hover:bg-[#162338] cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>` : ''}
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap mb-0.5">
                 <span class="text-sm font-medium ${done ? 'text-blue-200' : 'text-slate-100'} truncate">${escapeHtml(g.title)}</span>
@@ -1876,10 +1893,34 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                       <span class="font-medium ${isDecaying ? 'text-slate-400' : 'text-blue-300'}">${idle === 0 ? 'Bugün' : idle + ' gün önce'}</span>
                     </div>
                   </div>
-                  <div class="text-[11px] text-slate-500 flex items-center justify-between pt-2 border-t border-[#18253a]">
-                    <span>${goalCount} bağlı hedef</span>
-                    <span>Seri: <strong class="text-slate-300">${cat.streak || 0}</strong></span>
-                  </div>
+                  ${(() => {
+                    const linkedGoals = state.goals.filter((g) => g.categoryId === cat.id);
+                    const isOpen = expandedCategoryIds.has(cat.id);
+                    return `
+                      <div class="text-[11px] flex items-center justify-between pt-2 border-t border-[#18253a]">
+                        <button type="button" data-toggle-cat-goals="${cat.id}" class="cat-goals-toggle inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${isOpen ? 'bg-blue-500/20 border-blue-400/60 text-blue-200' : 'bg-[#111f36] border-[#29446e] text-blue-300 hover:bg-blue-500/15'} font-medium cursor-pointer" title="Bağlı hedefleri göster/gizle">
+                          <span>${linkedGoals.length} bağlı hedef</span>
+                          <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <span class="text-slate-500">Seri: <strong class="text-slate-300">${cat.streak || 0}</strong></span>
+                      </div>
+                      ${isOpen ? `
+                        <div class="mt-2 pt-2 border-t border-[#18253a] space-y-1.5">
+                          ${linkedGoals.length === 0
+                            ? `<p class="text-[11px] text-slate-500">Bu kategoriye bağlı hedef yok.</p>`
+                            : linkedGoals.map((lg) => {
+                                const lgDone = isGoalCompletedOnDate(lg, getTodayIso());
+                                return `
+                                  <div class="rounded-md bg-[#0c1422] border border-[#1d2e48] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="${lgDone ? 'text-blue-200' : 'text-slate-200'} font-medium truncate">${escapeHtml(lg.title)}</span>
+                                    <span class="text-slate-400 shrink-0">${formatNumber(lg.progress || 0)}/${formatNumber(lg.target)} ${escapeHtml(lg.unit)} · ${lg.frequency === 'daily' ? 'Günlük' : 'Haftalık'}</span>
+                                  </div>
+                                `;
+                              }).join('')}
+                        </div>
+                      ` : ''}
+                    `;
+                  })()}
                 </div>
               `;
             }).join('')}
@@ -2738,12 +2779,23 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
       const qDatePicker = document.getElementById('quest-date-picker');
       if (qDatePicker) {
-        qDatePicker.addEventListener('change', (e) => {
+        const enforceMaxDate = (e) => {
           const val = e.target.value;
           const todayKey = getTodayIso();
-          questSelectedDate = (val && val <= todayKey) ? val : todayKey;
-          render();
-        });
+          if (val && val > todayKey) {
+            e.target.value = todayKey;
+            questSelectedDate = todayKey;
+            showToast('Gelecek tarihe veri girilemez.');
+            render();
+            return;
+          }
+          if (e.type === 'change') {
+            questSelectedDate = val || todayKey;
+            render();
+          }
+        };
+        qDatePicker.addEventListener('input', enforceMaxDate);
+        qDatePicker.addEventListener('change', enforceMaxDate);
       }
       const btnToday = document.getElementById('btn-quest-date-today');
       if (btnToday) {
@@ -2759,46 +2811,76 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           render();
         });
       }
-      // Sürükle-bırak ile hedef sıralama
-      document.querySelectorAll('[data-goal-drag]').forEach((row) => {
-        row.addEventListener('dragstart', (e) => {
-          draggedGoalId = row.dataset.goalDrag;
-          row.classList.add('goal-dragging');
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', draggedGoalId);
-          }
-        });
-        row.addEventListener('dragend', () => {
-          draggedGoalId = null;
-          document.querySelectorAll('.goal-dragging, .goal-drag-over').forEach((el) => {
-            el.classList.remove('goal-dragging', 'goal-drag-over');
-          });
-        });
-        row.addEventListener('dragover', (e) => {
-          if (!draggedGoalId || draggedGoalId === row.dataset.goalDrag) return;
-          e.preventDefault();
-          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-          row.classList.add('goal-drag-over');
-        });
-        row.addEventListener('dragleave', () => {
-          row.classList.remove('goal-drag-over');
-        });
-        row.addEventListener('drop', (e) => {
-          e.preventDefault();
-          row.classList.remove('goal-drag-over');
-          const targetId = row.dataset.goalDrag;
-          if (!draggedGoalId || draggedGoalId === targetId) return;
-          const fromIdx = state.goals.findIndex((g) => g.id === draggedGoalId);
-          const toIdx = state.goals.findIndex((g) => g.id === targetId);
-          if (fromIdx === -1 || toIdx === -1) return;
-          const [moved] = state.goals.splice(fromIdx, 1);
-          state.goals.splice(toIdx, 0, moved);
-          draggedGoalId = null;
-          saveState();
+      // Kategori kartlarında bağlı hedefleri aç/kapat
+      document.querySelectorAll('[data-toggle-cat-goals]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.toggleCatGoals;
+          if (expandedCategoryIds.has(cid)) expandedCategoryIds.delete(cid);
+          else expandedCategoryIds.add(cid);
           render();
         });
       });
+
+      // Basılı tutup sürükle-bırak (Pointer Events: fare + trackpad + dokunmatik)
+      const sortList = document.getElementById('quests-sortable-list');
+      if (sortList) {
+        sortList.querySelectorAll('[data-goal-drag-handle]').forEach((handle) => {
+          handle.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.preventDefault();
+            const activeRow = handle.closest('[data-goal-drag]');
+            if (!activeRow) return;
+
+            const startY = e.clientY;
+            activeRow.classList.add('goal-row-dragging');
+            activeRow.style.transition = 'none';
+
+            const onMove = (ev) => {
+              const dy = ev.clientY - startY;
+              activeRow.style.transform = `translateY(${dy}px) scale(1.01)`;
+
+              const siblings = Array.from(sortList.querySelectorAll('[data-goal-drag]')).filter((el) => el !== activeRow);
+              for (const sib of siblings) {
+                const rect = sib.getBoundingClientRect();
+                const mid = rect.top + rect.height / 2;
+                const activeRect = activeRow.getBoundingClientRect();
+                const activeMid = activeRect.top + activeRect.height / 2;
+                if (activeMid < mid && activeRow.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
+                  sortList.insertBefore(activeRow, sib);
+                  break;
+                }
+                if (activeMid > mid && activeRow.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
+                  sortList.insertBefore(activeRow, sib.nextSibling);
+                  break;
+                }
+              }
+            };
+
+            const onUp = () => {
+              document.removeEventListener('pointermove', onMove);
+              document.removeEventListener('pointerup', onUp);
+              document.removeEventListener('pointercancel', onUp);
+              activeRow.classList.remove('goal-row-dragging');
+              activeRow.style.transform = '';
+              activeRow.style.transition = '';
+
+              const orderedIds = Array.from(sortList.querySelectorAll('[data-goal-drag]')).map((el) => el.dataset.goalDrag);
+              if (orderedIds.length > 1) {
+                const filteredSet = new Set(orderedIds);
+                const orderedGoals = orderedIds.map((id) => state.goals.find((g) => g.id === id)).filter(Boolean);
+                let ptr = 0;
+                state.goals = state.goals.map((g) => (filteredSet.has(g.id) ? orderedGoals[ptr++] : g));
+                saveState();
+              }
+              render();
+            };
+
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+            document.addEventListener('pointercancel', onUp);
+          });
+        });
+      }
       document.querySelectorAll('[data-sim-skip]').forEach((btn) => {
         btn.addEventListener('click', () => advanceDays(Number(btn.dataset.simSkip)));
       });
