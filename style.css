@@ -440,3 +440,104 @@
     .cat-goals-toggle {
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
+  
+    @keyframes streak-soft-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.0), 0 0 10px rgba(245, 158, 11, 0.16); }
+      50% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.10), 0 0 16px rgba(245, 158, 11, 0.28); }
+    }
+    .streak-lit {
+      animation: streak-soft-pulse 2.4s ease-in-out infinite;
+    }
+    .goal-drag-placeholder {
+      border: 1.5px dashed rgba(59, 130, 246, 0.55);
+      background: rgba(59, 130, 246, 0.06);
+      border-radius: 0.5rem;
+      pointer-events: none;
+    }
+    .goal-drag-ghost {
+      position: fixed !important;
+      z-index: 9999 !important;
+      pointer-events: none !important;
+      opacity: 0.94 !important;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35) !important;
+      border-color: #3b82f6 !important;
+      margin: 0 !important;
+    }
+    /* Comprehensive Light Mode contrast fixes */
+    html.light .bg-\[\#0c1422\],
+    html.light .bg-\[\#0c131f\],
+    html.light .bg-\[\#080d16\],
+    html.light .bg-\[\#0a101b\] {
+      background-color: #f8fafc !important;
+    }
+    html.light .bg-\[\#111f36\],
+    html.light .bg-\[\#111e33\],
+    html.light .bg-\[\#132542\] {
+      background-color: #eff6ff !important;
+    }
+    html.light .bg-\[\#0e192a\] {
+      background-color: #eff6ff !important;
+    }
+    html.light .border-\[\#1d2e48\],
+    html.light .border-\[\#18253a\],
+    html.light .border-\[\#19263b\],
+    html.light .border-\[\#1a2940\],
+    html.light .border-\[\#1f304a\],
+    html.light .border-\[\#223450\],
+    html.light .border-\[\#29446e\],
+    html.light .border-\[\#254470\],
+    html.light .border-\[\#2a4a7c\],
+    html.light .border-\[\#2e405c\] {
+      border-color: #cbd5e1 !important;
+    }
+    html.light .divide-\[\#1c2c44\] > :not([hidden]) ~ :not([hidden]) {
+      border-color: #e2e8f0 !important;
+    }
+    html.light .cat-goals-toggle {
+      background-color: #eff6ff !important;
+      border-color: #93c5fd !important;
+      color: #1d4ed8 !important;
+    }
+    html.light .cat-goals-toggle:hover {
+      background-color: #dbeafe !important;
+    }
+    html.light .text-blue-200,
+    html.light .text-blue-300 {
+      color: #1d4ed8 !important;
+    }
+    html.light .text-slate-100 {
+      color: #0f172a !important;
+    }
+    html.light .text-slate-200 {
+      color: #1e293b !important;
+    }
+    html.light .text-slate-300 {
+      color: #334155 !important;
+    }
+    html.light .text-slate-400 {
+      color: #475569 !important;
+    }
+    html.light .text-slate-500 {
+      color: #64748b !important;
+    }
+    html.light .gh-lvl-0 {
+      background-color: #e2e8f0 !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light .gh-lvl-0 span {
+      color: #475569 !important;
+    }
+    html.light .bg-blue-500\/10 {
+      background-color: #eff6ff !important;
+    }
+    html.light .border-blue-500\/30 {
+      border-color: #93c5fd !important;
+    }
+    html.light .goal-drag-placeholder {
+      background: rgba(37, 99, 235, 0.08);
+      border-color: rgba(37, 99, 235, 0.5);
+    }
+    html.light .goal-drag-ghost {
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18) !important;
+      background-color: #ffffff !important;
+    }

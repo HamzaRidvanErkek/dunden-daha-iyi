@@ -413,6 +413,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const todayKey = formatIsoDate(new Date());
       if (state.lastActiveDate !== todayKey) {
         state = normalizeState(state);
+        updateGlobalStreakOnChange();
         saveState();
       }
     }
@@ -596,9 +597,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return Math.round((sum / active.length) * 10) / 10;
     }
 
-    function xpNeededForLevel(level) {
-      // Her seviyede gereken TP artar (~%35 artış)
-      return Math.round((100 * Math.pow(1.35, Math.max(0, level - 1))) / 10) * 10;
+    function xpNeededForLevel() {
+      // Genel Skor, Seviye ve Kademe skalasının aynı oranda artması için sabit 100 TP / seviye
+      return 100;
     }
 
     function getLevelInfo(totalXp) {
@@ -624,27 +625,29 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return getLevelInfo(state.totalXp || 0);
     }
 
-    function getRank(overall) {
-      if (overall >= 97) return { code: 'S+', label: 'Zirve' };
-      if (overall >= 92) return { code: 'S', label: 'Çok İleri' };
-      if (overall >= 87) return { code: 'S-', label: 'Üst Düzey' };
-      if (overall >= 82) return { code: 'A+', label: 'İleri+' };
-      if (overall >= 77) return { code: 'A', label: 'İleri' };
-      if (overall >= 72) return { code: 'A-', label: 'İleri-' };
-      if (overall >= 67) return { code: 'B+', label: 'Güçlü+' };
-      if (overall >= 62) return { code: 'B', label: 'Güçlü' };
-      if (overall >= 57) return { code: 'B-', label: 'Güçlü-' };
-      if (overall >= 52) return { code: 'C+', label: 'Gelişmekte+' };
-      if (overall >= 47) return { code: 'C', label: 'Gelişmekte' };
-      if (overall >= 42) return { code: 'C-', label: 'Gelişmekte-' };
-      if (overall >= 37) return { code: 'D+', label: 'Başlangıç+' };
-      if (overall >= 32) return { code: 'D', label: 'Başlangıç' };
-      if (overall >= 27) return { code: 'D-', label: 'Başlangıç-' };
-      if (overall >= 21) return { code: 'E+', label: 'Temel+' };
-      if (overall >= 15) return { code: 'E', label: 'Temel' };
-      if (overall >= 10) return { code: 'E-', label: 'Temel-' };
-      if (overall >= 6) return { code: 'F+', label: 'Alt+' };
-      if (overall >= 3) return { code: 'F', label: 'Alt' };
+    function getRank(score) {
+      // Her harf kademesi tam eşit oranlı (0-100 skalasına birebir oturan) aralıklar
+      const s = Math.max(0, Math.min(100, Number(score || 0)));
+      if (s >= 96) return { code: 'S+', label: 'Zirve' };
+      if (s >= 91) return { code: 'S', label: 'Çok İleri' };
+      if (s >= 86) return { code: 'S-', label: 'Üst Düzey' };
+      if (s >= 81) return { code: 'A+', label: 'İleri+' };
+      if (s >= 76) return { code: 'A', label: 'İleri' };
+      if (s >= 71) return { code: 'A-', label: 'İleri-' };
+      if (s >= 66) return { code: 'B+', label: 'Güçlü+' };
+      if (s >= 61) return { code: 'B', label: 'Güçlü' };
+      if (s >= 56) return { code: 'B-', label: 'Güçlü-' };
+      if (s >= 51) return { code: 'C+', label: 'Gelişmekte+' };
+      if (s >= 46) return { code: 'C', label: 'Gelişmekte' };
+      if (s >= 41) return { code: 'C-', label: 'Gelişmekte-' };
+      if (s >= 36) return { code: 'D+', label: 'Başlangıç+' };
+      if (s >= 31) return { code: 'D', label: 'Başlangıç' };
+      if (s >= 26) return { code: 'D-', label: 'Başlangıç-' };
+      if (s >= 21) return { code: 'E+', label: 'Temel+' };
+      if (s >= 16) return { code: 'E', label: 'Temel' };
+      if (s >= 11) return { code: 'E-', label: 'Temel-' };
+      if (s >= 7)  return { code: 'F+', label: 'Alt+' };
+      if (s >= 3)  return { code: 'F', label: 'Alt' };
       return { code: 'F-', label: 'Başlangıç Altı' };
     }
 
@@ -868,7 +871,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               if (nextCnt > 0) state.dayHistory[dKey] = nextCnt;
               else delete state.dayHistory[dKey];
             }
-            if (isToday) updateGlobalStreakOnChange();
+            updateGlobalStreakOnChange();
           } else if (actualSub > 0) {
             const oldGain = getGoalPowerGain(goal, prevProgress);
             const newGain = getGoalPowerGain(goal, newProgress);
@@ -962,25 +965,40 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return Math.round(base * mult * catFactor * 100) / 100;
     }
 
+    function isDayCompleteForStreak(dateKey) {
+      if (!state.goals || state.goals.length === 0) return false;
+      const dailyGoals = state.goals.filter((g) => g.frequency === 'daily');
+      if (dailyGoals.length > 0) {
+        return dailyGoals.every((g) => Boolean(state.dayGoalCompleted && state.dayGoalCompleted[dateKey] && state.dayGoalCompleted[dateKey][g.id]));
+      }
+      return getEffectiveDayCount(dateKey) > 0;
+    }
+
     function updateGlobalStreakOnChange() {
-      if (!state.goals.length) return;
-      const allDone = state.goals.every((g) => g.completedOnDay === state.simDay);
-      if (allDone) {
-        if (state.lastAllCompletedDay !== state.simDay) {
-          if (state.lastAllCompletedDay === state.simDay - 1) {
-            state.globalStreak = (state.globalStreak || 0) + 1;
-          } else {
-            state.globalStreak = 1;
-          }
-          state.lastAllCompletedDay = state.simDay;
-        }
-      } else {
-        // Bugünkü tüm görevler tamam değilse bugünkü seri artışını geri al
-        if (state.lastAllCompletedDay === state.simDay) {
-          state.globalStreak = Math.max(0, (state.globalStreak || 1) - 1);
-          state.lastAllCompletedDay = state.globalStreak > 0 ? state.simDay - 1 : null;
+      if (!state.goals || state.goals.length === 0) {
+        state.globalStreak = 0;
+        return;
+      }
+      const today = parseIsoDate(getTodayIso());
+      const todayKey = formatIsoDate(today);
+      const cursor = new Date(today);
+
+      // Bugün tamamlanmadıysa dünden geriye say (aktif seri erkenden sıfırlanmasın)
+      if (!isDayCompleteForStreak(todayKey)) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+
+      let streak = 0;
+      for (let i = 0; i < 400; i += 1) {
+        const key = formatIsoDate(cursor);
+        if (isDayCompleteForStreak(key)) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
         }
       }
+      state.globalStreak = streak;
     }
 
     function completeGoal(goalId, silent = false, targetDate = null) {
@@ -1027,7 +1045,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const xpEarned = Math.max(0, getProportionalGoalXp(goal, finalProg) - getProportionalGoalXp(goal, prevP));
       state.totalXp = (state.totalXp || 0) + xpEarned;
 
-      if (isToday) updateGlobalStreakOnChange();
+      updateGlobalStreakOnChange();
       if (!state.dayHistory) state.dayHistory = {};
       state.dayHistory[dKey] = (state.dayHistory[dKey] || 0) + 1;
 
@@ -1075,7 +1093,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const xpRevert = Math.round(gain * 20);
       state.totalXp = Math.max(0, (state.totalXp || 0) - xpRevert);
 
-      if (isToday || actualDateKey === todayKey) updateGlobalStreakOnChange();
+      updateGlobalStreakOnChange();
       if (state.dayHistory && state.dayHistory[actualDateKey]) {
         const nextCnt = Math.max(0, (state.dayHistory[actualDateKey] || 1) - 1);
         if (nextCnt > 0) state.dayHistory[actualDateKey] = nextCnt;
@@ -1679,28 +1697,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
         </section>
 
-        <div id="ergo-quick-slot"></div>
-
         ${renderDashboardInsights()}
 
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
-          <!-- Radar Chart -->
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-12 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 class="text-sm sm:text-base font-semibold" style="color: var(--text-strong); opacity: 1;">Kategori Radar Grafiği</h2>
-                <p class="text-xs text-slate-400">Hedef eklediğin her kategori grafiğe otomatik olarak köşe ekler.</p>
-              </div>
-            </div>
-            <div class="relative h-64 sm:h-80 w-full mt-auto">
-              <canvas id="radar-chart"></canvas>
-            </div>
-          </div>
-
-        </section>
-
-        <!-- Quick Update -->
-        <section class="grid grid-cols-1">
+        <!-- Quick Update (directly below Bilgilendirme) -->
+        <section class="grid grid-cols-1 mb-5">
           <div class="panel-card rounded-xl p-4 sm:p-5">
             <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
               <h3 class="text-sm font-semibold text-slate-100">Hızlı Güncelleme</h3>
@@ -1713,8 +1713,23 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <button data-goto-tab="quests" class="text-xs text-blue-400 hover:text-blue-300">Tüm Hedefler →</button>
               </div>
             </div>
-            <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
+            <div class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1.5" id="dashboard-sortable-list" data-sortable-goals>
               ${state.goals.filter((g) => g.frequency === 'daily' || !isGoalCompletedOnDate(g, getTodayIso())).map((g) => renderGoalRow(g, true)).join('') || (state.goals.length > 0 ? '<p class="text-xs text-slate-500">Bu dönemde yapılacak aktif hedef kalmadı.</p>' : '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>')}
+            </div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Radar Chart -->
+          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-12 flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm sm:text-base font-semibold" style="color: var(--text-strong); opacity: 1;">Kategori Radar Grafiği</h2>
+                <p class="text-xs text-slate-400">Hedef eklediğin her kategori grafiğe otomatik olarak köşe ekler.</p>
+              </div>
+            </div>
+            <div class="relative h-64 sm:h-80 w-full mt-auto">
+              <canvas id="radar-chart"></canvas>
             </div>
           </div>
         </section>
@@ -1732,9 +1747,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const step = 5;
 
       return `
-        <div ${!compact ? `data-goal-drag="${g.id}"` : ''} class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+        <div data-goal-drag="${g.id}" class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
           <div class="min-w-0 flex-1 flex items-start gap-2">
-            ${!compact ? `<span data-goal-drag-handle="${g.id}" class="mt-0.5 p-1 -ml-1 rounded text-slate-400 hover:text-blue-300 hover:bg-[#162338] cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>` : ''}
+            <span data-goal-drag-handle="${g.id}" class="mt-0.5 p-1 -ml-1 rounded text-slate-400 hover:text-blue-300 hover:bg-[#162338] cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap mb-0.5">
                 <span class="text-sm font-medium ${done ? 'text-blue-200' : 'text-slate-100'} truncate">${escapeHtml(g.title)}</span>
@@ -1831,7 +1846,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               </div>
             ` : ''}
 
-            <div class="space-y-3" id="quests-sortable-list">
+            <div class="space-y-3" id="quests-sortable-list" data-sortable-goals>
               ${filtered.map((g) => renderGoalRow(g, false, questSelectedDate)).join('') || `
                 <div class="text-center py-10 border border-dashed border-[#223450] rounded-xl">
                   <p class="text-sm text-slate-400 mb-3">Bu filtreye uygun hedef bulunamadı.</p>
@@ -2141,7 +2156,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const monthsTr = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
       const weekdaysTr = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
       const streak = state.globalStreak || 0;
-      const streakLitClass = streak > 1 ? 'streak-lit' : '';
+      const streakLitClass = streak >= 1 ? 'streak-lit' : '';
 
       const tallyMeta = {
         daily: { title: 'Çetele · Hafta' },
@@ -2684,7 +2699,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const streakEl = document.getElementById('header-streak-label');
       if (streakEl) streakEl.textContent = `Seri: ${streakCount}g`;
       const streakPillEl = document.getElementById('header-streak-pill');
-      if (streakPillEl) streakPillEl.classList.toggle('streak-lit', streakCount > 1);
+      if (streakPillEl) streakPillEl.classList.toggle('streak-lit', streakCount >= 1);
       const curUser = getCurrentUser();
       const displayName = curUser.isGuest || !curUser.username ? 'Misafir' : curUser.username;
       const userEl = document.getElementById('header-user-label');
@@ -2705,15 +2720,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       try {
       if (activeTab === 'dashboard') {
         container.innerHTML = renderDashboard();
-        // Ergonomik düzen: Hızlı Güncelleme kutusunu doğrudan üst KPI kartlarının altına taşı
-        const ergoSlot = document.getElementById('ergo-quick-slot');
-        const quickHeading = Array.from(container.querySelectorAll('h3')).find((h) => h.textContent.trim() === 'Hızlı Güncelleme');
-        const quickCard = quickHeading ? quickHeading.closest('.panel-card') : null;
-        if (ergoSlot && quickCard) {
-          quickCard.classList.remove('lg:col-span-5', 'lg:col-span-7');
-          quickCard.classList.add('mb-5');
-          ergoSlot.replaceWith(quickCard);
-        }
+        // Bilgilendirme kutusu Hızlı Güncelleme'nin üstünde sabit
         renderRadarChart();
       } else if (activeTab === 'progress') {
         container.innerHTML = renderProgressView();
@@ -2821,9 +2828,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         });
       });
 
-      // Basılı tutup sürükle-bırak (Pointer Events: fare + trackpad + dokunmatik)
-      const sortList = document.getElementById('quests-sortable-list');
-      if (sortList) {
+      // Basılı tutup sürükle-bırak (Floating ghost + placeholder: bırakana kadar kesintisiz çalışır)
+      document.querySelectorAll('[data-sortable-goals]').forEach((sortList) => {
         sortList.querySelectorAll('[data-goal-drag-handle]').forEach((handle) => {
           handle.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -2831,28 +2837,39 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             const activeRow = handle.closest('[data-goal-drag]');
             if (!activeRow) return;
 
-            const startY = e.clientY;
-            activeRow.classList.add('goal-row-dragging');
-            activeRow.style.transition = 'none';
+            const rect = activeRow.getBoundingClientRect();
+            const offsetY = e.clientY - rect.top;
+
+            const placeholder = document.createElement('div');
+            placeholder.className = 'goal-drag-placeholder';
+            placeholder.style.height = `${rect.height}px`;
+
+            const ghost = activeRow.cloneNode(true);
+            ghost.classList.add('goal-drag-ghost');
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.left = `${rect.left}px`;
+            ghost.style.top = `${rect.top}px`;
+
+            sortList.insertBefore(placeholder, activeRow);
+            activeRow.style.display = 'none';
+            document.body.appendChild(ghost);
+            document.body.style.userSelect = 'none';
 
             const onMove = (ev) => {
-              const dy = ev.clientY - startY;
-              activeRow.style.transform = `translateY(${dy}px) scale(1.01)`;
-
+              ghost.style.top = `${ev.clientY - offsetY}px`;
+              const pointerY = ev.clientY;
               const siblings = Array.from(sortList.querySelectorAll('[data-goal-drag]')).filter((el) => el !== activeRow);
+              let inserted = false;
               for (const sib of siblings) {
-                const rect = sib.getBoundingClientRect();
-                const mid = rect.top + rect.height / 2;
-                const activeRect = activeRow.getBoundingClientRect();
-                const activeMid = activeRect.top + activeRect.height / 2;
-                if (activeMid < mid && activeRow.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
-                  sortList.insertBefore(activeRow, sib);
+                const sRect = sib.getBoundingClientRect();
+                if (pointerY < sRect.top + sRect.height / 2) {
+                  sortList.insertBefore(placeholder, sib);
+                  inserted = true;
                   break;
                 }
-                if (activeMid > mid && activeRow.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
-                  sortList.insertBefore(activeRow, sib.nextSibling);
-                  break;
-                }
+              }
+              if (!inserted) {
+                sortList.appendChild(placeholder);
               }
             };
 
@@ -2860,9 +2877,12 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               document.removeEventListener('pointermove', onMove);
               document.removeEventListener('pointerup', onUp);
               document.removeEventListener('pointercancel', onUp);
-              activeRow.classList.remove('goal-row-dragging');
-              activeRow.style.transform = '';
-              activeRow.style.transition = '';
+              document.body.style.userSelect = '';
+
+              sortList.insertBefore(activeRow, placeholder);
+              activeRow.style.display = '';
+              placeholder.remove();
+              ghost.remove();
 
               const orderedIds = Array.from(sortList.querySelectorAll('[data-goal-drag]')).map((el) => el.dataset.goalDrag);
               if (orderedIds.length > 1) {
@@ -2880,7 +2900,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             document.addEventListener('pointercancel', onUp);
           });
         });
-      }
+      });
       document.querySelectorAll('[data-sim-skip]').forEach((btn) => {
         btn.addEventListener('click', () => advanceDays(Number(btn.dataset.simSkip)));
       });
