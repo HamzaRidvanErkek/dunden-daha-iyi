@@ -202,6 +202,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     let questSelectedDate = null;
     let draggedGoalId = null;
     const expandedCategoryIds = new Set();
+    let questsSubTab = 'goals'; // 'goals' | 'categories'
+    let progressSubTab = 'stats'; // 'stats' | 'analysis'
 
     function parseIsoDate(iso) {
       if (!iso || typeof iso !== 'string') {
@@ -1596,7 +1598,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
       if (state.goals.length === 0) {
         return `
-          <section class="panel-card rounded-xl p-4 sm:p-5 mb-5">
+          <section class="panel-card p-3.5 sm:p-4 mb-4">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <h2 class="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
                 <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
@@ -1633,7 +1635,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       };
 
       return `
-        <section class="panel-card rounded-xl p-4 sm:p-5 mb-5">
+        <section class="panel-card p-3.5 sm:p-4 mb-4">
           <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 class="text-sm sm:text-base font-semibold text-slate-100 flex items-center gap-2">
               <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
@@ -1656,74 +1658,110 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const xp = getXpProgress();
       const archetype = computeArchetype();
       const decayingCount = archetype.decayingCats.length;
-      const doneToday = state.goals.filter((g) => g.completedOnDay === state.simDay).length;
+      const todayKey = getTodayIso();
+      const doneToday = state.goals.filter((g) => isGoalCompletedOnDate(g, todayKey)).length;
+      const totalGoals = state.goals.length;
+      const donePct = totalGoals > 0 ? Math.round((doneToday / totalGoals) * 100) : 0;
+      const ringCirc = 2 * Math.PI * 18;
+      const ringOffset = ringCirc * (1 - donePct / 100);
       const playerClass = computePlayerClass(level, rank, state.globalStreak || 0);
+      const streak = state.globalStreak || 0;
+      const quickGoals = state.goals.filter((g) => g.frequency === 'daily' || !isGoalCompletedOnDate(g, todayKey));
 
       return `
-        <section class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 mb-5">
-          <div class="panel-card rounded-xl p-4 md:col-span-3 flex flex-col justify-between">
-            <div>
-              <p class="text-xs text-slate-400 mb-1">Genel Skor</p>
+        <!-- Signature Hero KPI Grid: 2x2 Mobile-First, 12-Col Desktop -->
+        <section class="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4 mb-5">
+          <!-- 1. Genel Skor (Vibrant Signature Blue Card with Wave SVG) -->
+          <div class="hero-kpi-blue p-4 sm:p-5 lg:col-span-3 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+            <svg class="hero-wave-svg" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0,45 C55,15 110,65 170,35 C225,10 265,48 300,28 L300,70 L0,70 Z" fill="#ffffff"></path>
+            </svg>
+            <div class="relative z-10 flex items-center justify-between gap-2">
+              <span class="text-[11px] sm:text-xs font-semibold text-blue-100/90">Genel Skor</span>
+              <span class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
+                <i data-lucide="activity" class="w-3.5 h-3.5 text-white"></i>
+              </span>
+            </div>
+            <div class="relative z-10 my-1.5">
               <div class="flex items-baseline gap-1.5">
-                <span class="text-3xl font-semibold text-blue-300">${overall}</span>
-                <span class="text-xs text-slate-500">/ 100</span>
+                <span class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white tabular-nums">${overall}</span>
+                <span class="text-xs font-medium text-blue-100/75">/ 100</span>
               </div>
             </div>
-            <div class="mt-3">
-              <div class="h-1.5 rounded-full bg-[#152236] overflow-hidden">
-                <div class="h-full bg-blue-500 transition-all duration-300" style="width:${Math.min(100, overall)}%"></div>
+            <div class="relative z-10">
+              <div class="h-1.5 rounded-full bg-white/20 overflow-hidden">
+                <div class="h-full bg-white rounded-full transition-all duration-300" style="width:${Math.min(100, overall)}%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1.5">${
+              <p class="text-[11px] font-medium text-blue-50/90 mt-1.5 truncate">${
                 state.categories.length === 0 ? 'Veri bekleniyor'
                 : overall >= 80 ? 'Yüksek istikrar'
                 : overall >= 60 ? 'Dengeli yükseliş'
                 : overall >= 40 ? 'İstikrarlı ilerleme'
-                : 'Yeniden odaklan'
+                : 'Odaklanma zamanı'
               }</p>
             </div>
           </div>
 
-          <div class="panel-card rounded-xl p-4 md:col-span-5 grid grid-cols-2 divide-x divide-[#1c2c44] rank-divider items-center min-w-0">
+          <!-- 2. Seviye & Kademe (Split Signature Card) -->
+          <div class="hero-kpi-indigo p-4 sm:p-5 col-span-2 lg:col-span-5 grid grid-cols-2 divide-x divide-[#1c2c44] rank-divider items-center min-h-[112px] sm:min-h-[124px]">
             <div class="pr-3 sm:pr-4 flex flex-col justify-between h-full min-w-0">
-              <p class="text-xs text-slate-400 mb-1">Seviye</p>
+              <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Seviye</span>
               <div class="flex items-baseline gap-1.5 my-1">
-                <span class="text-3xl sm:text-4xl font-bold text-slate-100 leading-none">${level}</span>
+                <span class="text-3xl sm:text-4xl font-extrabold text-slate-100 leading-none tabular-nums">${level}</span>
                 <span class="text-xs text-slate-500">/ 100</span>
               </div>
-              <div class="mt-2">
+              <div>
                 <div class="h-1.5 rounded-full bg-[#152236] overflow-hidden mb-1">
-                  <div class="h-full bg-blue-400 transition-all duration-300" style="width:${xp.pct}%"></div>
+                  <div class="h-full bg-gradient-to-r from-blue-500 to-sky-400 rounded-full transition-all duration-300" style="width:${xp.pct}%"></div>
                 </div>
-                <p class="text-[11px] text-slate-400">${xp.current} / ${xp.needed} TP</p>
+                <p class="text-[11px] text-slate-400 tabular-nums">${xp.current} / ${xp.needed} TP</p>
               </div>
             </div>
             <div class="pl-3 sm:pl-4 flex flex-col items-center justify-center text-center min-w-0">
               <span class="text-3xl sm:text-4xl font-extrabold text-blue-300 tracking-tight leading-none">${rank.code}</span>
-              <span class="text-xs font-medium text-slate-300 mt-1.5 leading-tight">${rank.label}</span>
-              <span class="class-badge mt-2 inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#101c30] border border-[#2b4c7e] text-blue-200 max-w-full truncate" title="${escapeHtml(playerClass.title)} (${escapeHtml(playerClass.meta)})">
+              <span class="text-xs font-semibold text-slate-300 mt-1 leading-tight">${rank.label}</span>
+              <span class="class-badge mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-[#101c30] border border-[#2b4c7e] text-blue-200 max-w-full truncate" title="${escapeHtml(playerClass.title)} (${escapeHtml(playerClass.meta)})">
                 ${escapeHtml(playerClass.title)}
               </span>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3 sm:gap-4 md:col-span-4">
-            <div class="panel-card rounded-xl p-4 flex flex-col justify-between">
-              <p class="text-xs text-slate-400 mb-1">Bugünkü Hedefler</p>
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-semibold text-slate-100">${doneToday}</span>
-                <span class="text-xs text-slate-500">/ ${state.goals.length}</span>
+          <!-- 3. Bugünkü Hedefler (Circular Progress Ring Card - Ref 1 inspired) -->
+          <div class="hero-kpi-surface p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Bugün</span>
+              <div class="relative w-10 h-10 shrink-0">
+                <svg class="w-10 h-10 -rotate-90" viewBox="0 0 44 44">
+                  <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" stroke-width="4" class="text-slate-700/35"></circle>
+                  <circle cx="22" cy="22" r="18" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-dasharray="${ringCirc.toFixed(1)}" stroke-dashoffset="${ringOffset.toFixed(1)}"></circle>
+                </svg>
+                <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-200 tabular-nums">${donePct}%</span>
               </div>
-              <p class="text-[11px] text-slate-500 mt-2">${state.categories.length} aktif kategori</p>
             </div>
-
-            <div class="panel-card rounded-xl p-4 flex flex-col justify-between">
-              <p class="text-xs text-slate-400 mb-1">Pasif Kategoriler</p>
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-semibold ${decayingCount > 0 ? 'text-slate-200' : 'text-blue-300'}">${decayingCount}</span>
-                <span class="text-xs text-slate-500">gerileyen</span>
+            <div>
+              <div class="flex items-baseline gap-1">
+                <span class="text-2xl sm:text-3xl font-extrabold text-slate-100 tabular-nums">${doneToday}</span>
+                <span class="text-xs font-medium text-slate-500">/ ${totalGoals}</span>
               </div>
-              <p class="text-[11px] text-slate-500 mt-2 truncate">
-                ${decayingCount > 0 ? archetype.decayingCats.map((c) => c.name).join(', ') : 'Gerileme yok'}
+              <p class="text-[11px] text-slate-500 mt-1 truncate">${state.categories.length} aktif kategori</p>
+            </div>
+          </div>
+
+          <!-- 4. Pasif Kategoriler / Seri Durumu -->
+          <div class="hero-kpi-surface p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Durum</span>
+              <span class="w-8 h-8 rounded-full ${decayingCount > 0 ? 'bg-amber-500/15 text-amber-400' : 'bg-blue-500/15 text-blue-400'} flex items-center justify-center">
+                <i data-lucide="${decayingCount > 0 ? 'alert-circle' : 'shield-check'}" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-2xl sm:text-3xl font-extrabold ${decayingCount > 0 ? 'text-slate-200' : 'text-blue-300'} tabular-nums">${decayingCount}</span>
+                <span class="text-[11px] text-slate-500">pasif</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1 truncate">
+                ${decayingCount > 0 ? archetype.decayingCats.map((c) => c.name).join(', ') : (streak >= 1 ? `${streak} günlük seri aktif` : 'Gerileme yok')}
               </p>
             </div>
           </div>
@@ -1733,38 +1771,28 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
         <!-- Quick Update (directly below Bilgilendirme) -->
         <section class="grid grid-cols-1 mb-5">
-          <div class="panel-card rounded-xl p-4 sm:p-5">
-            <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
-              <h3 class="text-sm font-semibold text-slate-100">Hızlı Güncelleme</h3>
+          <div class="panel-card p-4 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
+              <div>
+                <h3 class="text-base font-bold text-slate-100 tracking-tight">Hızlı Güncelleme</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Bugünkü hedeflerini tek dokunuşla güncelle veya sürükleyerek sırala.</p>
+              </div>
               <div class="flex items-center gap-2">
                 ${state.goals.length > 0 ? (
-                  state.goals.every((g) => g.completedOnDay === state.simDay)
-                    ? `<button data-undo-all class="btn-secondary px-2.5 py-1 rounded-md text-[11px] font-medium">Tümünü Geri Al</button>`
-                    : `<button data-complete-all class="btn-primary px-2.5 py-1 rounded-md text-[11px] font-medium">Tümünü Tamamla</button>`
+                  state.goals.every((g) => isGoalCompletedOnDate(g, todayKey))
+                    ? `<button data-undo-all class="btn-secondary px-3 py-1.5 text-xs font-semibold">Tümünü Geri Al</button>`
+                    : `<button data-complete-all class="btn-primary px-3.5 py-1.5 text-xs font-semibold">Tümünü Tamamla</button>`
                 ) : ''}
-                <button data-goto-tab="quests" class="text-xs text-blue-400 hover:text-blue-300">Tüm Hedefler →</button>
+                <button data-goto-tab="quests" class="text-xs font-semibold text-blue-400 hover:text-blue-300 px-2 py-1">Tümü →</button>
               </div>
             </div>
-            <div class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1.5" id="dashboard-sortable-list" data-sortable-goals>
-              ${state.goals.filter((g) => g.frequency === 'daily' || !isGoalCompletedOnDate(g, getTodayIso())).map((g) => renderGoalRow(g, true)).join('') || (state.goals.length > 0 ? '<p class="text-xs text-slate-500">Bu dönemde yapılacak aktif hedef kalmadı.</p>' : '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>')}
+            <div class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1" id="dashboard-sortable-list" data-sortable-goals>
+              ${quickGoals.map((g) => renderGoalRow(g, true)).join('') || (state.goals.length > 0 ? '<p class="text-xs text-slate-500 py-4 text-center">Bu dönemde yapılacak aktif hedef kalmadı.</p>' : '<p class="text-xs text-slate-500 py-4 text-center">Henüz hedef eklenmedi. Hedefler sekmesinden ilk hedefini ekleyebilirsin.</p>')}
             </div>
           </div>
         </section>
 
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Radar Chart -->
-          <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-12 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 class="text-sm sm:text-base font-semibold" style="color: var(--text-strong); opacity: 1;">Kategori Radar Grafiği</h2>
-                <p class="text-xs text-slate-400">Hedef eklediğin her kategori grafiğe otomatik olarak köşe ekler.</p>
-              </div>
-            </div>
-            <div class="relative h-64 sm:h-80 w-full mt-auto">
-              <canvas id="radar-chart"></canvas>
-            </div>
-          </div>
-        </section>
+
       `;
     }
 
@@ -1779,7 +1807,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const step = 5;
 
       return `
-        <div data-goal-drag="${g.id}" class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+        <div data-goal-drag="${g.id}" class="goal-card-item ${done ? 'is-done' : ''} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="min-w-0 flex-1 flex items-start gap-2">
             <span data-goal-drag-handle="${g.id}" class="goal-drag-handle mt-0.5 p-1 -ml-1 rounded cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
             <div class="min-w-0 flex-1">
@@ -1800,9 +1828,9 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap w-full sm:w-auto justify-between sm:justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <input type="number" step="any" data-custom-input="${g.id}" data-target-date="${dKey}" placeholder="Miktar" class="w-28 sm:w-24 rounded-md bg-[#0c131f] border border-[#223450] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Mevcut miktarı yazıp Enter'a bas (sıfırlamak için 0)" />
-              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="-${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
-              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="${step}" class="btn-secondary px-2.5 py-1.5 rounded-md text-xs font-medium min-h-[32px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
+              <input type="number" step="any" data-custom-input="${g.id}" data-target-date="${dKey}" placeholder="Miktar" class="w-24 sm:w-24 bg-[#0c131f] border border-[#223450] px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-blue-500 min-h-[36px] tabular-nums" title="Mevcut miktarı yazıp Enter'a bas (sıfırlamak için 0)" />
+              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="-${step}" class="btn-secondary px-3 py-2 text-xs font-semibold min-h-[36px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
+              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="${step}" class="btn-secondary px-3 py-2 text-xs font-semibold min-h-[36px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
             </div>
             ${!done ? `
               <button data-complete-goal="${g.id}" data-target-date="${dKey}" class="btn-primary px-3 py-1.5 rounded-lg text-[11px] font-medium">Tamamla</button>
@@ -1838,64 +1866,91 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       });
       const allDoneForDate = state.goals.length > 0 && state.goals.every((g) => isGoalCompletedOnDate(g, questSelectedDate));
 
+      const subTabBar = `
+        <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <div class="inline-flex items-center rounded-full bg-[#080d16] border border-[#1d2d46] p-1">
+            <button type="button" data-quests-subtab="goals" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition ${questsSubTab === 'goals' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}">
+              Hedefler <span class="opacity-75 tabular-nums">(${state.goals.length})</span>
+            </button>
+            <button type="button" data-quests-subtab="categories" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition ${questsSubTab === 'categories' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}">
+              Kategoriler <span class="opacity-75 tabular-nums">(${state.categories.length})</span>
+            </button>
+          </div>
+          ${questsSubTab === 'goals' ? `
+            <button id="btn-quests-add-goal" class="btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Yeni Hedef
+            </button>
+          ` : `
+            <button id="btn-open-cat-modal" class="btn-primary px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Yeni Kategori
+            </button>
+          `}
+        </div>
+      `;
+
+      if (questsSubTab === 'categories') {
+        return `
+          <div>
+            ${subTabBar}
+            ${renderCategories(true)}
+          </div>
+        `;
+      }
+
       return `
-        <div class="space-y-5">
-          <div class="panel-card rounded-xl p-4 sm:p-5">
+        <div>
+          ${subTabBar}
+          <div class="panel-card p-4 sm:p-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
-                <h2 class="text-base font-semibold text-slate-100">Hedefler & Toplam Takip</h2>
+                <h2 class="text-base font-bold text-slate-100">Hedeflerim</h2>
                 <p class="text-xs text-slate-400">Sürükleyerek sırayı değiştirebilir, tarih kutusundan geçmiş günlere veri girebilirsin.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <div class="flex items-center gap-1">
-                  <button type="button" id="btn-quest-date-prev" class="btn-secondary px-2 py-1.5 rounded-lg text-xs font-medium" title="Önceki gün">‹</button>
-                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Tarih seç (yalnızca bugün ve geçmiş günler)" />
-                  <button type="button" id="btn-quest-date-next" ${!isPast ? 'disabled' : ''} class="btn-secondary px-2 py-1.5 rounded-lg text-xs font-medium ${!isPast ? 'opacity-35 cursor-not-allowed' : ''}" title="${isPast ? 'Sonraki gün' : 'Gelecek tarihe gidilemez'}">›</button>
-                  ${isPast ? `<button type="button" id="btn-quest-date-today" class="btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-medium" title="Bugüne dön">Bugün</button>` : ''}
+                  <button type="button" id="btn-quest-date-prev" class="btn-secondary px-2 py-1.5 text-xs font-medium" title="Önceki gün">‹</button>
+                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Tarih seç (yalnızca bugün ve geçmiş günler)" />
+                  <button type="button" id="btn-quest-date-next" ${!isPast ? 'disabled' : ''} class="btn-secondary px-2 py-1.5 text-xs font-medium ${!isPast ? 'opacity-35 cursor-not-allowed' : ''}" title="${isPast ? 'Sonraki gün' : 'Gelecek tarihe gidilemez'}">›</button>
+                  ${isPast ? `<button type="button" id="btn-quest-date-today" class="btn-secondary px-2 py-1.5 text-[11px] font-medium" title="Bugüne dön">Bugün</button>` : ''}
                 </div>
-                <select id="filter-quest-freq" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
+                <select id="filter-quest-freq" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
                   <option value="all" ${questFilter === 'all' ? 'selected' : ''}>Tüm Sıklıklar</option>
                   <option value="daily" ${questFilter === 'daily' ? 'selected' : ''}>Günlük</option>
                   <option value="weekly" ${questFilter === 'weekly' ? 'selected' : ''}>Haftalık</option>
                 </select>
-                <select id="filter-quest-cat" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
+                <select id="filter-quest-cat" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
                   <option value="all">Tüm Kategoriler</option>
                   ${state.categories.map((c) => `<option value="${c.id}" ${questCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
                 </select>
                 ${state.goals.length > 0 ? (
                   allDoneForDate
-                    ? `<button data-undo-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Tümünü Geri Al</button>`
-                    : `<button data-complete-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> Tümünü Tamamla</button>`
+                    ? `<button data-undo-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 text-xs font-medium flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Tümünü Geri Al</button>`
+                    : `<button data-complete-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 text-xs font-medium flex items-center gap-1"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> Tümünü Tamamla</button>`
                 ) : ''}
-                <button id="btn-quests-add-goal" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Yeni Hedef
-                </button>
               </div>
             </div>
 
             ${isPast ? `
-              <div class="mb-3 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-300 flex items-center justify-between gap-2">
+              <div class="mb-3 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-300 flex items-center justify-between gap-2">
                 <span><strong>${formatDateTr(questSelectedDate)}</strong> tarihi için veri giriyorsun. Yapılan değişiklikler bu tarihe kaydedilir.</span>
                 <button id="btn-quest-date-today-banner" class="underline font-medium shrink-0">Bugüne Dön</button>
               </div>
             ` : ''}
 
-            <div class="space-y-3" id="quests-sortable-list" data-sortable-goals>
+            <div class="space-y-2.5" id="quests-sortable-list" data-sortable-goals>
               ${filtered.map((g) => renderGoalRow(g, false, questSelectedDate)).join('') || `
                 <div class="text-center py-10 border border-dashed border-[#223450] rounded-xl">
                   <p class="text-sm text-slate-400 mb-3">Bu filtreye uygun hedef bulunamadı.</p>
-                  <button id="btn-empty-add-goal" class="btn-primary px-4 py-2 rounded-lg text-xs font-medium">+ Yeni Hedef Ekle</button>
+                  <button id="btn-empty-add-goal" class="btn-primary px-4 py-2 text-xs font-medium">+ Yeni Hedef Ekle</button>
                 </div>
               `}
             </div>
           </div>
-
-          ${renderCategories()}
         </div>
       `;
     }
 
-    function renderCategories() {
+    function renderCategories(compactHeader = false) {
       return `
         <div class="panel-card rounded-xl p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
@@ -1903,10 +1958,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               <h2 class="text-base font-semibold text-slate-100">Kategoriler</h2>
               <p class="text-xs text-slate-400">Oluşturduğun kategoride bir hedef belirlediğinde radar grafiğine otomatik köşe olarak eklenir.</p>
             </div>
-            <button id="btn-open-cat-modal" class="btn-primary px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0">
+            ${!compactHeader ? `<button id="btn-open-cat-modal" class="btn-primary px-4 py-2 text-xs font-medium flex items-center gap-1.5 shrink-0">
               <i data-lucide="plus" class="w-4 h-4"></i>
               Yeni Kategori
-            </button>
+            </button>` : ''}
           </div>
 
           ${state.categories.length === 0 ? `
@@ -1916,7 +1971,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               <button id="btn-empty-add-cat" class="btn-primary px-4 py-2 rounded-lg text-xs font-medium">+ İlk Kategoriyi Ekle</button>
             </div>
           ` : `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             ${state.categories.map((cat) => {
               const idle = getDaysIdle(cat);
               const isDecaying = idle >= 3;
@@ -2244,7 +2299,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               ${days.map((d) => `
                 <div class="flex flex-col items-center gap-1.5 min-w-0">
                   <span class="text-[10px] sm:text-xs font-medium ${d.isToday ? 'text-blue-300' : 'text-slate-500'} whitespace-nowrap">${d.dayName}</span>
-                  <div title="${d.label} · ${d.isFuture ? 'Gelecek gün' : `${d.count} hedef tamamlandı`}" class="gh-lvl-${d.lvl} ${d.isToday ? 'gh-today' : ''} ${d.isFuture ? 'opacity-40' : ''} w-full h-[76px] sm:h-[84px] rounded-md flex items-center justify-center text-center transition">
+                  <div title="${d.label} · ${d.isFuture ? 'Gelecek gün' : `${d.count} hedef tamamlandı`}" class="gh-lvl-${d.lvl} ${d.isToday ? 'gh-today' : ''} ${d.isFuture ? 'opacity-40' : ''} w-full h-[60px] sm:h-[68px] rounded-md flex items-center justify-center text-center transition">
                     <span class="text-sm sm:text-base font-semibold leading-none ${d.lvl > 0 ? 'text-white' : 'text-slate-300'}">${d.dayNum}</span>
                   </div>
                 </div>
@@ -2345,7 +2400,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         summaryText = `${year} yılı: ${totalCompletions} hedef tamamlama · ${activeDays} aktif gün`;
         tallyBodyHtml = `
           <div class="overflow-x-auto w-full h-full flex items-center">
-            <div class="flex gap-[5px] w-full min-w-[780px] lg:min-w-0 px-[2px] py-[2px] h-[162px]">
+            <div class="flex gap-[5px] w-full min-w-[780px] lg:min-w-0 px-[2px] py-[2px] h-[126px]">
               ${blocks.map((blk) => `
                 <div class="flex flex-col min-w-0 ${blk.isLast ? '' : 'pr-[5px] border-r border-slate-400/20'}" style="flex: ${blk.colCount} 1 0%;">
                   <div class="text-[10px] text-slate-500 h-4 mb-1.5 leading-none whitespace-nowrap">${blk.lbl}</div>
@@ -2368,29 +2423,51 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         `;
       }
 
+      const progressSubBar = `
+        <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <div class="inline-flex items-center rounded-full bg-[#080d16] border border-[#1d2d46] p-1">
+            <button type="button" data-progress-subtab="stats" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition ${progressSubTab === 'stats' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}">
+              Çetele & Grafik
+            </button>
+            <button type="button" data-progress-subtab="analysis" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition ${progressSubTab === 'analysis' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}">
+              Kişilik Analizi & Radar
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (progressSubTab === 'analysis') {
+        return `
+          <div>
+            ${progressSubBar}
+            ${renderArchetypeView()}
+          </div>
+        `;
+      }
+
       return `
-        <div class="space-y-5">
-          <!-- Full-Width Fixed-Height GitHub-Style Contribution Heatmap (Çetele) -->
-          <div class="panel-card rounded-xl p-4 sm:p-5 w-full">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          ${progressSubBar}
+          <div class="space-y-3.5">
+          <!-- Compact Top Çetele (Fits above the fold with the Chart!) -->
+          <div class="panel-card p-3.5 sm:p-4 w-full">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
               <div>
-                <h2 class="text-base font-semibold text-slate-100">${tallyMeta.title}</h2>
-                <p class="text-xs text-slate-400">${summaryText}</p>
+                <h2 class="text-sm sm:text-base font-bold text-slate-100">${tallyMeta.title}</h2>
+                <p class="text-[11px] sm:text-xs text-slate-400">${summaryText}</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
                 ${renderTallyRangeButtons()}
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#111e33] border border-[#243b5e] text-xs font-semibold text-blue-300 transition ${streakLitClass}" title="Hedef tamamlanan kesintisiz gün serisi">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111e33] border border-[#243b5e] text-xs font-bold text-blue-300 ${streakLitClass}" title="Hedef tamamlanan kesintisiz gün serisi">
                   <i data-lucide="flame" class="w-3.5 h-3.5 shrink-0"></i>
-                  <span class="streak-text whitespace-nowrap">Seri: ${streak}g</span>
+                  <span class="streak-text tabular-nums">Seri: ${streak}g</span>
                 </div>
               </div>
             </div>
-
-            <div class="h-[180px] w-full overflow-hidden p-1">
+            <div class="w-full h-[132px] overflow-hidden p-0.5">
               ${tallyBodyHtml}
             </div>
-
-            <div class="flex items-center justify-end gap-1.5 mt-3 text-[10px] text-slate-500">
+            <div class="flex items-center justify-end gap-1.5 mt-2 text-[10px] text-slate-500">
               <span>Az</span>
               <span class="gh-legend-cell gh-lvl-0"></span>
               <span class="gh-legend-cell gh-lvl-1"></span>
@@ -2401,46 +2478,46 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
           </div>
 
-          <!-- Independent Bar Chart + Radar Web -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="panel-card rounded-xl p-4 sm:p-5 lg:col-span-7 flex flex-col">
-              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <!-- Bento Second Row: Hedef Grafiği (Left) + Seviye & Toplam İlerlemem (Right) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            <div class="panel-card p-4 sm:p-5 lg:col-span-7 flex flex-col justify-between">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                 <div>
-                  <h3 class="text-sm sm:text-base font-semibold text-slate-100 mb-0.5">${chartMeta.title}</h3>
-                  <p class="text-xs text-slate-400">${chartMeta.sub}</p>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-100">${chartMeta.title}</h3>
+                  <p class="text-[11px] sm:text-xs text-slate-400">${chartMeta.sub}</p>
                 </div>
                 ${renderChartRangeButtons()}
               </div>
-              <div class="relative h-64 w-full">
+              <div class="relative h-52 sm:h-56 w-full">
                 <canvas id="progress-chart"></canvas>
               </div>
             </div>
 
-            <div class="lg:col-span-5 flex flex-col gap-5">
+            <div class="lg:col-span-5 flex flex-col gap-3.5">
               ${(() => {
                 const lv = getPlayerLevel();
                 const rk = getRank(lv);
                 const xpp = getXpProgress();
                 const pCls = computePlayerClass(lv, rk, streak);
                 return `
-                  <div class="panel-card rounded-xl p-4 grid grid-cols-2 divide-x divide-[#1f2b3d] rank-divider items-center min-w-0">
+                  <div class="panel-card p-4 grid grid-cols-2 divide-x divide-[#1f2b3d] rank-divider items-center min-w-0">
                     <div class="pr-3 sm:pr-4 flex flex-col justify-between h-full min-w-0">
-                      <p class="text-xs text-slate-400 mb-1">Seviye</p>
-                      <div class="flex items-baseline gap-1.5 my-1">
-                        <span class="text-3xl font-bold text-slate-100 leading-none">${lv}</span>
+                      <p class="text-[11px] font-semibold text-slate-400">Seviye</p>
+                      <div class="flex items-baseline gap-1 my-0.5">
+                        <span class="text-2xl sm:text-3xl font-extrabold text-slate-100 leading-none tabular-nums">${lv}</span>
                         <span class="text-xs text-slate-500">/ 100</span>
                       </div>
-                      <div class="mt-2">
+                      <div class="mt-1.5">
                         <div class="h-1.5 rounded-full bg-[#152236] overflow-hidden mb-1">
-                          <div class="h-full bg-blue-400 transition-all duration-300" style="width:${xpp.pct}%"></div>
+                          <div class="h-full bg-gradient-to-r from-blue-500 to-sky-400 rounded-full transition-all duration-300" style="width:${xpp.pct}%"></div>
                         </div>
-                        <p class="text-[11px] text-slate-400">${xpp.current} / ${xpp.needed} TP</p>
+                        <p class="text-[10px] text-slate-400 tabular-nums">${xpp.current} / ${xpp.needed} TP</p>
                       </div>
                     </div>
                     <div class="pl-3 sm:pl-4 flex flex-col items-center justify-center text-center min-w-0">
-                      <span class="text-3xl sm:text-4xl font-extrabold text-blue-300 tracking-tight leading-none">${rk.code}</span>
-                      <span class="text-xs font-medium text-slate-300 mt-1.5 leading-tight">${rk.label}</span>
-                      <span class="class-badge mt-2 inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#101c30] border border-[#2b4c7e] text-blue-200 max-w-full truncate" title="${escapeHtml(pCls.title)} (${escapeHtml(pCls.meta)})">
+                      <span class="text-2xl sm:text-3xl font-extrabold text-blue-300 tracking-tight leading-none">${rk.code}</span>
+                      <span class="text-[11px] font-semibold text-slate-300 mt-1 leading-tight">${rk.label}</span>
+                      <span class="class-badge mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#101c30] border border-[#2b4c7e] text-blue-200 max-w-full truncate" title="${escapeHtml(pCls.title)} (${escapeHtml(pCls.meta)})">
                         ${escapeHtml(pCls.title)}
                       </span>
                     </div>
@@ -2448,46 +2525,103 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 `;
               })()}
 
-              <div class="panel-card rounded-xl p-4 sm:p-5 flex flex-col">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <div>
-                  <h3 class="text-sm sm:text-base font-semibold text-slate-100">Kategori Radar Ağı</h3>
-                  <p class="text-xs text-slate-400">${getActiveCategories().length} aktif kategori dengesi</p>
+              <!-- Compact Lifetime Totals right beside Chart -->
+              <div class="panel-card p-4 flex-1 flex flex-col min-h-0">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-bold text-slate-100">Toplam İlerlemem</h3>
+                  <span class="text-[11px] text-slate-400 tabular-nums">${state.goals.length} hedef</span>
                 </div>
-                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111e33] border border-[#243b5e] text-[11px] font-semibold text-blue-300 ${streakLitClass}">
-                  <i data-lucide="flame" class="w-3 h-3 shrink-0"></i>
-                  <span class="streak-text">${streak}g</span>
+                <div class="space-y-2 max-h-[156px] overflow-y-auto pr-1">
+                  ${state.goals.map((g) => {
+                    const cat = getCategory(g.categoryId);
+                    return `
+                      <div class="flex items-center justify-between gap-2 rounded-xl bg-[#080d16] border border-[#18253a] px-3 py-2">
+                        <div class="min-w-0">
+                          <p class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(g.title)}</p>
+                          <p class="text-[10px] text-slate-400 truncate">${cat ? escapeHtml(cat.name) : 'Genel'}</p>
+                        </div>
+                        <div class="text-right shrink-0 tabular-nums">
+                          <span class="text-sm font-bold text-blue-300">${formatNumber(g.totalLogged)}</span>
+                          <span class="text-[10px] text-slate-400 ml-0.5">${escapeHtml(g.unit)}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
                 </div>
-              </div>
-              <div class="relative h-64 w-full">
-                <canvas id="progress-radar-chart"></canvas>
               </div>
             </div>
+          </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettingsView() {
+      const curUser = getCurrentUser();
+      const isGuest = curUser.isGuest || !curUser.username;
+      const displayName = isGuest ? 'Misafir' : curUser.username;
+      const initial = displayName.trim().charAt(0).toLocaleUpperCase('tr-TR');
+      const curTheme = getTheme();
+
+      return `
+        <div class="max-w-3xl space-y-4">
+          <div class="mb-2">
+            <h2 class="text-lg font-bold text-slate-100 tracking-tight">Ayarlar</h2>
+            <p class="text-xs text-slate-400">Hesap bilgilerini ve uygulama görünümünü buradan yönetebilirsin.</p>
+          </div>
+
+          <!-- Hesap Kartı -->
+          <div class="panel-card p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="user-avatar-circle w-12 h-12 rounded-full flex items-center justify-center shrink-0 font-bold text-base select-none">
+                  ${escapeHtml(initial)}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Hesap</p>
+                  <p class="text-base font-bold text-slate-100 truncate">${escapeHtml(displayName)}</p>
+                  <p class="text-xs text-slate-400 mt-0.5">${isGuest ? 'Misafir modundasın · Veriler yalnızca bu cihazda saklanır.' : 'Hesabın aktif · Verilerin hesabına bağlı.'}</p>
+                </div>
+              </div>
+              <button type="button" id="btn-settings-open-auth" class="btn-primary px-4 py-2.5 text-xs font-semibold shrink-0 flex items-center justify-center gap-1.5">
+                <i data-lucide="user" class="w-4 h-4"></i>
+                ${isGuest ? 'Giriş Yap / Kayıt Ol' : 'Hesabı Yönet'}
+              </button>
             </div>
           </div>
 
-          <!-- Lifetime Cumulative Totals -->
-          <div class="panel-card rounded-xl p-4 sm:p-5">
-            <div class="flex items-center justify-between mb-3.5">
-              <h3 class="text-sm sm:text-base font-semibold text-slate-100">Toplam İlerlemem</h3>
-              <span class="text-xs text-slate-400">${state.goals.length} hedef</span>
+          <!-- Tema Kartı -->
+          <div class="panel-card p-5">
+            <div class="mb-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Görünüm</p>
+              <h3 class="text-base font-bold text-slate-100 mt-0.5">Tema Seçimi</h3>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              ${state.goals.map((g) => {
-                const cat = getCategory(g.categoryId);
-                return `
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-[#080d16] border border-[#18253a] px-3.5 py-3">
-                    <div class="min-w-0">
-                      <p class="text-sm font-medium text-slate-100 truncate">${escapeHtml(g.title)}</p>
-                      <p class="text-xs text-slate-400 truncate">${g.subtitle ? `${escapeHtml(g.subtitle)} · ` : ''}${cat ? escapeHtml(cat.name) : 'Genel'}</p>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <span class="text-base font-bold text-blue-300">${formatNumber(g.totalLogged)}</span>
-                      <span class="text-xs text-slate-400 ml-1">${escapeHtml(g.unit)}</span>
-                    </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" data-set-theme="dark" class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${curTheme === 'dark' ? 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/25' : 'border-[#1f304a] bg-[#080d16] hover:border-blue-400/50'}">
+                <div class="flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-[#0e1726] border border-[#273956] flex items-center justify-center text-blue-300 shrink-0">
+                    <i data-lucide="moon" class="w-5 h-5"></i>
+                  </span>
+                  <div>
+                    <p class="text-sm font-bold text-slate-100">Koyu Tema</p>
+                    <p class="text-[11px] text-slate-400">Mat lacivert gece görünümü</p>
                   </div>
-                `;
-              }).join('') || '<p class="text-xs text-slate-500">Henüz hedef eklenmedi.</p>'}
+                </div>
+                ${curTheme === 'dark' ? '<span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>' : ''}
+              </button>
+
+              <button type="button" data-set-theme="light" class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${curTheme === 'light' ? 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/25' : 'border-[#1f304a] bg-[#080d16] hover:border-blue-400/50'}">
+                <div class="flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-xl bg-[#f1f5f9] border border-[#cbd5e1] flex items-center justify-center text-amber-500 shrink-0">
+                    <i data-lucide="sun" class="w-5 h-5"></i>
+                  </span>
+                  <div>
+                    <p class="text-sm font-bold text-slate-100">Açık Tema</p>
+                    <p class="text-[11px] text-slate-400">Ferah gündüz görünümü</p>
+                  </div>
+                </div>
+                ${curTheme === 'light' ? '<span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>' : ''}
+              </button>
             </div>
           </div>
         </div>
@@ -2740,6 +2874,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (userEl) userEl.textContent = displayName;
       const titleUserEl = document.getElementById('header-user-title');
       if (titleUserEl) titleUserEl.textContent = displayName;
+      const avatarEl = document.getElementById('header-avatar');
+      if (avatarEl) avatarEl.textContent = (displayName || 'M').trim().charAt(0).toLocaleUpperCase('tr-TR');
       const headerClassEl = document.getElementById('header-class-label');
       if (headerClassEl) {
         const pClass = computePlayerClass(level, rank, streakCount);
@@ -2754,19 +2890,25 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       try {
       if (activeTab === 'dashboard') {
         container.innerHTML = renderDashboard();
-        // Bilgilendirme kutusu Hızlı Güncelleme'nin üstünde sabit
-        renderRadarChart();
       } else if (activeTab === 'progress') {
         container.innerHTML = renderProgressView();
-        renderProgressChart();
-        renderProgressRadarChart();
+        if (progressSubTab === 'analysis') {
+          renderArchetypeRadarChart();
+        } else {
+          renderProgressChart();
+        }
       } else if (activeTab === 'quests') {
         container.innerHTML = renderQuests();
       } else if (activeTab === 'categories') {
         activeTab = 'quests';
+        questsSubTab = 'categories';
         container.innerHTML = renderQuests();
+      } else if (activeTab === 'settings') {
+        container.innerHTML = renderSettingsView();
       } else if (activeTab === 'archetype') {
-        container.innerHTML = renderArchetypeView();
+        activeTab = 'progress';
+        progressSubTab = 'analysis';
+        container.innerHTML = renderProgressView();
         renderArchetypeRadarChart();
       } else if (activeTab === 'log') {
         activeTab = 'dashboard';
@@ -2873,6 +3015,43 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           render();
         });
       }
+      // İlerlemem alt sekme geçişi (Çetele & Grafik / Kişilik Analizi & Radar)
+      document.querySelectorAll('[data-progress-subtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.progressSubtab;
+          if (next && next !== progressSubTab) {
+            progressSubTab = next;
+            render();
+          }
+        });
+      });
+
+      // Ayarlar: Tema seçimi ve hesap yönetimi
+      document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.setTheme;
+          if (mode === 'dark' || mode === 'light') {
+            applyTheme(mode);
+            render();
+          }
+        });
+      });
+      const settingsAuthBtn = document.getElementById('btn-settings-open-auth');
+      if (settingsAuthBtn) {
+        settingsAuthBtn.addEventListener('click', openAuthModal);
+      }
+
+      // Hedefler / Kategoriler alt sekme geçişi
+      document.querySelectorAll('[data-quests-subtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.questsSubtab;
+          if (next && next !== questsSubTab) {
+            questsSubTab = next;
+            render();
+          }
+        });
+      });
+
       // Kategori kartlarında bağlı hedefleri aç/kapat
       document.querySelectorAll('[data-toggle-cat-goals]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3533,7 +3712,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     });
 
-    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+    const themeToggleBtn = document.getElementById('btn-theme-toggle');
+    if (themeToggleBtn) themeToggleBtn.addEventListener('click', () => {
       const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
       applyTheme(next);
       render();
