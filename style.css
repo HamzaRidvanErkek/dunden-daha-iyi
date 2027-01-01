@@ -541,3 +541,119 @@
       box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18) !important;
       background-color: #ffffff !important;
     }
+  
+    /* Lively yet minimal flame animation */
+    @keyframes streak-flame-dance {
+      0%, 100% { transform: scale(1) rotate(-3deg) translateY(0); filter: drop-shadow(0 0 4px rgba(249, 115, 22, 0.55)); }
+      25% { transform: scale(1.14) rotate(4deg) translateY(-1px); filter: drop-shadow(0 0 8px rgba(251, 146, 60, 0.85)); }
+      50% { transform: scale(1.04) rotate(-2deg) translateY(0.5px); filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.7)); }
+      75% { transform: scale(1.12) rotate(3deg) translateY(-0.5px); filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.85)); }
+    }
+    .streak-lit {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(239, 68, 68, 0.14)) !important;
+      border-color: rgba(249, 115, 22, 0.6) !important;
+    }
+    .streak-lit svg, .streak-lit i {
+      color: #ff6b00 !important;
+      animation: streak-flame-dance 1.35s ease-in-out infinite !important;
+    }
+    .streak-lit .streak-text {
+      color: #fed7aa !important;
+    }
+    html.light .streak-lit {
+      background: linear-gradient(135deg, #fff7ed, #ffedd5) !important;
+      border-color: #fb923c !important;
+    }
+    html.light .streak-lit svg, html.light .streak-lit i {
+      color: #ea580c !important;
+    }
+    html.light .streak-lit .streak-text {
+      color: #9a3412 !important;
+    }
+
+    /* Drag handle: clean soft blue hover/active in both Dark & Light mode (never black!) */
+    .goal-drag-handle {
+      color: #64748b;
+      background-color: transparent;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .goal-drag-handle:hover,
+    .goal-drag-handle:active,
+    .goal-drag-handle.is-grabbing {
+      background-color: rgba(59, 130, 246, 0.18) !important;
+      color: #93c5fd !important;
+    }
+    html.light .goal-drag-handle {
+      color: #64748b !important;
+      background-color: transparent !important;
+    }
+    html.light .goal-drag-handle:hover,
+    html.light .goal-drag-handle:active,
+    html.light .goal-drag-handle.is-grabbing {
+      background-color: #dbeafe !important;
+      color: #2563eb !important;
+    }
+
+    /* Category linked goals button & list (clean contrast in both Dark & Light mode) */
+    .cat-goals-toggle {
+      background-color: #112240;
+      border: 1px solid #2b4c7e;
+      color: #93c5fd;
+    }
+    .cat-goals-toggle:hover {
+      background-color: #173058;
+      border-color: #3b82f6;
+      color: #dbeafe;
+    }
+    .cat-goals-toggle.is-open {
+      background-color: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    html.light .cat-goals-toggle {
+      background-color: #eff6ff !important;
+      border-color: #93c5fd !important;
+      color: #1d4ed8 !important;
+    }
+    html.light .cat-goals-toggle:hover {
+      background-color: #dbeafe !important;
+      border-color: #60a5fa !important;
+      color: #1e40af !important;
+    }
+    html.light .cat-goals-toggle.is-open {
+      background-color: #2563eb !important;
+      border-color: #2563eb !important;
+      color: #ffffff !important;
+    }
+    .cat-linked-list {
+      border-top: 1px solid #1e2f4a;
+    }
+    .cat-linked-row {
+      background-color: #0d1626;
+      border: 1px solid #1f3250;
+    }
+    .cat-linked-title {
+      color: #e2e8f0;
+    }
+    .cat-linked-title.is-done {
+      color: #93c5fd;
+    }
+    .cat-linked-meta {
+      color: #94a3b8;
+    }
+    html.light .cat-linked-list {
+      border-top-color: #e2e8f0 !important;
+    }
+    html.light .cat-linked-row {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light .cat-linked-title {
+      color: #0f172a !important;
+    }
+    html.light .cat-linked-title.is-done {
+      color: #1d4ed8 !important;
+    }
+    html.light .cat-linked-meta {
+      color: #475569 !important;
+    }

@@ -381,6 +381,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             raw.dayGoalCompleted[todayKey][g.id] = true;
           }
         });
+        raw.globalStreak = computeStreakForState(raw);
       }
       return raw;
     }
@@ -626,7 +627,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     }
 
     function getRank(score) {
-      // Her harf kademesi tam eşit oranlı (0-100 skalasına birebir oturan) aralıklar
+      // 0 = F-, 1-100 arası tam 5'er seviyelik 20 eşit dilim (birebir doğru orantılı)
       const s = Math.max(0, Math.min(100, Number(score || 0)));
       if (s >= 96) return { code: 'S+', label: 'Zirve' };
       if (s >= 91) return { code: 'S', label: 'Çok İleri' };
@@ -646,8 +647,8 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (s >= 21) return { code: 'E+', label: 'Temel+' };
       if (s >= 16) return { code: 'E', label: 'Temel' };
       if (s >= 11) return { code: 'E-', label: 'Temel-' };
-      if (s >= 7)  return { code: 'F+', label: 'Alt+' };
-      if (s >= 3)  return { code: 'F', label: 'Alt' };
+      if (s >= 6)  return { code: 'F+', label: 'Alt+' };
+      if (s >= 1)  return { code: 'F', label: 'Alt' };
       return { code: 'F-', label: 'Başlangıç Altı' };
     }
 
@@ -829,6 +830,10 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
     function logGoalProgress(goalId, amount, targetDate = null) {
       const todayKey = getTodayIso();
       const dKey = targetDate || todayKey;
+      if (dKey > todayKey) {
+        showToast('Gelecek tarihe veri girilemez.');
+        return;
+      }
       const isToday = dKey === todayKey;
       const goal = state.goals.find((g) => g.id === goalId);
       if (!goal) return;
@@ -843,20 +848,24 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const prevTotal = goal.totalLogged || 0;
 
       if (numericAmount < 0) {
+        if (prevProgress <= 0) return;
         const sub = Math.abs(numericAmount);
         const newProgress = Math.max(0, Math.round((prevProgress - sub) * 10) / 10);
         const actualSub = Math.round((prevProgress - newProgress) * 10) / 10;
-        goal.totalLogged = Math.max(0, Math.round((prevTotal - sub) * 10) / 10);
+        if (actualSub <= 0) return;
+        goal.totalLogged = Math.max(0, Math.round((prevTotal - actualSub) * 10) / 10);
         if (isToday) goal.progress = newProgress;
-        recordDayGoalAmount(goal.id, -sub, dKey);
+        recordDayGoalAmount(goal.id, -actualSub, dKey);
 
         const prevPartialXp = getProportionalGoalXp(goal, prevProgress);
         const newPartialXp = getProportionalGoalXp(goal, newProgress);
         const xpDrop = Math.max(0, prevPartialXp - newPartialXp);
+        let powerDrop = 0;
 
         if (wasCompleted) {
           if (newProgress < goal.target) {
             const gain = typeof goal.lastPowerGainApplied === 'number' && isToday ? goal.lastPowerGainApplied : getGoalPowerGain(goal, prevProgress);
+            powerDrop = gain;
             if (isToday) {
               goal.completedOnDay = null;
               goal.lastPowerGainApplied = 0;
@@ -876,6 +885,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             const oldGain = getGoalPowerGain(goal, prevProgress);
             const newGain = getGoalPowerGain(goal, newProgress);
             const diff = Math.max(0, Math.round((oldGain - newGain) * 100) / 100);
+            powerDrop = diff;
             if (isToday) goal.lastPowerGainApplied = newGain;
             cat.power = Math.max(5, Math.round((cat.power - diff) * 100) / 100);
             state.totalXp = Math.max(0, (state.totalXp || 0) - xpDrop);
@@ -883,8 +893,14 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         } else if (xpDrop > 0) {
           state.totalXp = Math.max(0, (state.totalXp || 0) - xpDrop);
         }
-        addLog(`"${goal.title}" (${formatDateTr(dKey)}): -${formatNumber(sub)} ${goal.unit} azaltıldı (${formatNumber(newProgress)}/${formatNumber(goal.target)}, Toplam: ${formatNumber(goal.totalLogged)}).`, 'info');
-        showToast(`${isToday ? '' : formatDateTr(dKey) + ' · '}-${formatNumber(sub)} ${goal.unit} düzeltildi.`);
+        addLog(`"${goal.title}" (${formatDateTr(dKey)}): -${formatNumber(actualSub)} ${goal.unit} azaltıldı (${formatNumber(newProgress)}/${formatNumber(goal.target)}, Toplam: ${formatNumber(goal.totalLogged)}).`, 'info');
+        if (powerDrop > 0 && xpDrop > 0) {
+          showToast(`${cat.name} -${formatNumber(powerDrop)} puan (-${xpDrop} TP)`);
+        } else if (powerDrop > 0) {
+          showToast(`${cat.name} -${formatNumber(powerDrop)} puan azaldı.`);
+        } else if (xpDrop > 0) {
+          showToast(`-${xpDrop} TP azaldı.`);
+        }
         saveState();
         render();
         return;
@@ -918,13 +934,13 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         }
         if (partialXpDelta > 0) state.totalXp = (state.totalXp || 0) + partialXpDelta;
         addLog(`"${goal.title}" (${formatDateTr(dKey)}): fazladan +${formatNumber(numericAmount)} ${goal.unit} (${formatNumber(newProgress)}/${formatNumber(goal.target)}) → +${partialXpDelta} TP.`, 'gain');
-        showToast(partialXpDelta > 0 ? `+${formatNumber(numericAmount)} ${goal.unit} (+${partialXpDelta} TP)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
+        if (partialXpDelta > 0) showToast(`+${partialXpDelta} TP arttı.`);
         saveState();
         render();
       } else {
         if (partialXpDelta > 0) state.totalXp = (state.totalXp || 0) + partialXpDelta;
         addLog(`"${goal.title}" (${formatDateTr(dKey)}): +${formatNumber(numericAmount)} ${goal.unit} eklendi (${formatNumber(newProgress)}/${formatNumber(goal.target)}) → +${partialXpDelta} TP.`, 'info');
-        showToast(partialXpDelta > 0 ? `+${formatNumber(numericAmount)} ${goal.unit} (+${partialXpDelta} TP)` : `+${formatNumber(numericAmount)} ${goal.unit} eklendi.`);
+        if (partialXpDelta > 0) showToast(`+${partialXpDelta} TP arttı.`);
         saveState();
         render();
       }
@@ -965,45 +981,61 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return Math.round(base * mult * catFactor * 100) / 100;
     }
 
-    function isDayCompleteForStreak(dateKey) {
-      if (!state.goals || state.goals.length === 0) return false;
-      const dailyGoals = state.goals.filter((g) => g.frequency === 'daily');
-      if (dailyGoals.length > 0) {
-        return dailyGoals.every((g) => Boolean(state.dayGoalCompleted && state.dayGoalCompleted[dateKey] && state.dayGoalCompleted[dateKey][g.id]));
+    function isDayCompleteForStreak(dateKey, targetState = null) {
+      const s = targetState || state;
+      if (!s || !s.goals || s.goals.length === 0) return false;
+      // O gün en az 1 hedef tamamlandıysa (günlük tamamlama, haftalık kapsam veya geçmiş dayHistory) seri günü sayılır
+      if (s.dayGoalCompleted && s.dayGoalCompleted[dateKey] && Object.keys(s.dayGoalCompleted[dateKey]).length > 0) {
+        return true;
       }
-      return getEffectiveDayCount(dateKey) > 0;
+      if (s.dayHistory && Number(s.dayHistory[dateKey] || 0) > 0) {
+        return true;
+      }
+      // Haftalık bir hedef o hafta içinde tamamlandıysa haftanın geçmiş/bugünkü günlerini kapsar
+      const weekDays = getWeekDaysIso(dateKey);
+      const hasWeeklyDone = s.goals.some((g) =>
+        g.frequency === 'weekly' &&
+        weekDays.some((dk) => Boolean(s.dayGoalCompleted && s.dayGoalCompleted[dk] && s.dayGoalCompleted[dk][g.id]))
+      );
+      return hasWeeklyDone;
     }
 
-    function updateGlobalStreakOnChange() {
-      if (!state.goals || state.goals.length === 0) {
-        state.globalStreak = 0;
-        return;
-      }
-      const today = parseIsoDate(getTodayIso());
+    function computeStreakForState(targetState = null) {
+      const s = targetState || state;
+      if (!s || !s.goals || s.goals.length === 0) return 0;
+      const today = parseIsoDate(formatIsoDate(new Date()));
       const todayKey = formatIsoDate(today);
       const cursor = new Date(today);
 
-      // Bugün tamamlanmadıysa dünden geriye say (aktif seri erkenden sıfırlanmasın)
-      if (!isDayCompleteForStreak(todayKey)) {
+      // Bugün henüz tamamlanmadıysa dünden geriye say (aktif seri gün içinde sıfırlanmasın)
+      if (!isDayCompleteForStreak(todayKey, s)) {
         cursor.setDate(cursor.getDate() - 1);
       }
 
       let streak = 0;
       for (let i = 0; i < 400; i += 1) {
         const key = formatIsoDate(cursor);
-        if (isDayCompleteForStreak(key)) {
+        if (isDayCompleteForStreak(key, s)) {
           streak += 1;
           cursor.setDate(cursor.getDate() - 1);
         } else {
           break;
         }
       }
-      state.globalStreak = streak;
+      return streak;
+    }
+
+    function updateGlobalStreakOnChange() {
+      state.globalStreak = computeStreakForState(state);
     }
 
     function completeGoal(goalId, silent = false, targetDate = null) {
       const todayKey = getTodayIso();
       const dKey = targetDate || todayKey;
+      if (dKey > todayKey) {
+        showToast('Gelecek tarihe veri girilemez.');
+        return false;
+      }
       const isToday = dKey === todayKey;
       const goal = state.goals.find((g) => g.id === goalId);
       if (!goal || isGoalCompletedOnDate(goal, dKey)) return false;
@@ -1051,7 +1083,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
       addLog(`"${goal.title}" (${formatDateTr(dKey)}) tamamlandı → ${cat.name} +${formatNumber(gain)} puan (Toplam: ${formatNumber(goal.totalLogged)} ${goal.unit}).`, 'gain');
       if (!silent) {
-        showToast(`${isToday ? '' : formatDateTr(dKey) + ' · '}${cat.name} +${formatNumber(gain)} puan arttı.`);
+        showToast(`${cat.name} +${formatNumber(gain)} puan${xpEarned > 0 ? ` (+${xpEarned} TP)` : ''} arttı.`);
         saveState();
         render();
       }
@@ -1102,7 +1134,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
       addLog(`"${goal.title}" (${formatDateTr(actualDateKey)}) geri alındı → ${cat ? cat.name : 'Kategori'} -${gain} puan.`, 'info');
       if (!silent) {
-        showToast(`"${goal.title}" geri alındı.`);
+        showToast(`${cat ? cat.name + ' ' : ''}-${formatNumber(gain)} puan${xpRevert > 0 ? ` (-${xpRevert} TP)` : ''} azaldı.`);
         saveState();
         render();
       }
@@ -1749,7 +1781,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       return `
         <div data-goal-drag="${g.id}" class="rounded-lg border ${done ? 'border-[#254470] bg-[#0e192a]' : 'border-[#1a2940] bg-[#080d16]'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
           <div class="min-w-0 flex-1 flex items-start gap-2">
-            <span data-goal-drag-handle="${g.id}" class="mt-0.5 p-1 -ml-1 rounded text-slate-400 hover:text-blue-300 hover:bg-[#162338] cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
+            <span data-goal-drag-handle="${g.id}" class="goal-drag-handle mt-0.5 p-1 -ml-1 rounded cursor-grab active:cursor-grabbing shrink-0 select-none" title="Basılı tutup sürükleyerek sırayı değiştir"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap mb-0.5">
                 <span class="text-sm font-medium ${done ? 'text-blue-200' : 'text-slate-100'} truncate">${escapeHtml(g.title)}</span>
@@ -1797,7 +1829,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
 
     function renderQuests() {
       const todayKey = getTodayIso();
-      if (!questSelectedDate) questSelectedDate = todayKey;
+      if (!questSelectedDate || questSelectedDate > todayKey) questSelectedDate = todayKey;
       const isPast = questSelectedDate !== todayKey;
       const filtered = state.goals.filter((g) => {
         const freqOk = questFilter === 'all' || g.frequency === questFilter;
@@ -1815,9 +1847,11 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <p class="text-xs text-slate-400">Sürükleyerek sırayı değiştirebilir, tarih kutusundan geçmiş günlere veri girebilirsin.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <div class="flex items-center gap-1.5">
-                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Tarih seç (geçmişe veri girmek için)" />
-                  ${isPast ? `<button id="btn-quest-date-today" class="btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-medium" title="Bugüne dön">Bugün</button>` : ''}
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btn-quest-date-prev" class="btn-secondary px-2 py-1.5 rounded-lg text-xs font-medium" title="Önceki gün">‹</button>
+                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Tarih seç (yalnızca bugün ve geçmiş günler)" />
+                  <button type="button" id="btn-quest-date-next" ${!isPast ? 'disabled' : ''} class="btn-secondary px-2 py-1.5 rounded-lg text-xs font-medium ${!isPast ? 'opacity-35 cursor-not-allowed' : ''}" title="${isPast ? 'Sonraki gün' : 'Gelecek tarihe gidilemez'}">›</button>
+                  ${isPast ? `<button type="button" id="btn-quest-date-today" class="btn-secondary px-2 py-1.5 rounded-lg text-[11px] font-medium" title="Bugüne dön">Bugün</button>` : ''}
                 </div>
                 <select id="filter-quest-freq" class="rounded-lg bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
                   <option value="all" ${questFilter === 'all' ? 'selected' : ''}>Tüm Sıklıklar</option>
@@ -1913,22 +1947,22 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                     const isOpen = expandedCategoryIds.has(cat.id);
                     return `
                       <div class="text-[11px] flex items-center justify-between pt-2 border-t border-[#18253a]">
-                        <button type="button" data-toggle-cat-goals="${cat.id}" class="cat-goals-toggle inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border ${isOpen ? 'bg-blue-500/20 border-blue-400/60 text-blue-200' : 'bg-[#111f36] border-[#29446e] text-blue-300 hover:bg-blue-500/15'} font-medium cursor-pointer" title="Bağlı hedefleri göster/gizle">
+                        <button type="button" data-toggle-cat-goals="${cat.id}" class="cat-goals-toggle ${isOpen ? 'is-open' : ''} inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium cursor-pointer" title="Bağlı hedefleri göster/gizle">
                           <span>${linkedGoals.length} bağlı hedef</span>
                           <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
                         </button>
                         <span class="text-slate-500">Seri: <strong class="text-slate-300">${cat.streak || 0}</strong></span>
                       </div>
                       ${isOpen ? `
-                        <div class="mt-2 pt-2 border-t border-[#18253a] space-y-1.5">
+                        <div class="cat-linked-list mt-2 pt-2 space-y-1.5">
                           ${linkedGoals.length === 0
                             ? `<p class="text-[11px] text-slate-500">Bu kategoriye bağlı hedef yok.</p>`
                             : linkedGoals.map((lg) => {
                                 const lgDone = isGoalCompletedOnDate(lg, getTodayIso());
                                 return `
-                                  <div class="rounded-md bg-[#0c1422] border border-[#1d2e48] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                    <span class="${lgDone ? 'text-blue-200' : 'text-slate-200'} font-medium truncate">${escapeHtml(lg.title)}</span>
-                                    <span class="text-slate-400 shrink-0">${formatNumber(lg.progress || 0)}/${formatNumber(lg.target)} ${escapeHtml(lg.unit)} · ${lg.frequency === 'daily' ? 'Günlük' : 'Haftalık'}</span>
+                                  <div class="cat-linked-row rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="cat-linked-title ${lgDone ? 'is-done' : ''} font-medium truncate">${escapeHtml(lg.title)}</span>
+                                    <span class="cat-linked-meta shrink-0">${formatNumber(lg.progress || 0)}/${formatNumber(lg.target)} ${escapeHtml(lg.unit)} · ${lg.frequency === 'daily' ? 'Günlük' : 'Haftalık'}</span>
                                   </div>
                                 `;
                               }).join('')}
@@ -2345,7 +2379,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
               </div>
               <div class="flex items-center gap-2 flex-wrap">
                 ${renderTallyRangeButtons()}
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#111e33] border border-[#243b5e] text-xs font-semibold text-blue-300 transition ${streakLitClass}" title="Tüm hedeflerin tamamlandığı kesintisiz gün serisi">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#111e33] border border-[#243b5e] text-xs font-semibold text-blue-300 transition ${streakLitClass}" title="Hedef tamamlanan kesintisiz gün serisi">
                   <i data-lucide="flame" class="w-3.5 h-3.5 shrink-0"></i>
                   <span class="streak-text whitespace-nowrap">Seri: ${streak}g</span>
                 </div>
@@ -2803,6 +2837,27 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         };
         qDatePicker.addEventListener('input', enforceMaxDate);
         qDatePicker.addEventListener('change', enforceMaxDate);
+        qDatePicker.addEventListener('blur', enforceMaxDate);
+      }
+      const btnPrevDay = document.getElementById('btn-quest-date-prev');
+      if (btnPrevDay) {
+        btnPrevDay.addEventListener('click', () => {
+          const cur = parseIsoDate(questSelectedDate || getTodayIso());
+          cur.setDate(cur.getDate() - 1);
+          questSelectedDate = formatIsoDate(cur);
+          render();
+        });
+      }
+      const btnNextDay = document.getElementById('btn-quest-date-next');
+      if (btnNextDay) {
+        btnNextDay.addEventListener('click', () => {
+          const todayKey = getTodayIso();
+          const cur = parseIsoDate(questSelectedDate || todayKey);
+          cur.setDate(cur.getDate() + 1);
+          const nextKey = formatIsoDate(cur);
+          questSelectedDate = nextKey > todayKey ? todayKey : nextKey;
+          render();
+        });
       }
       const btnToday = document.getElementById('btn-quest-date-today');
       if (btnToday) {
@@ -2949,15 +3004,16 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             }
             const goal = state.goals.find((g) => g.id === id);
             if (!goal) return;
+            const dKey = inp.dataset.targetDate || getTodayIso();
+            const isToday = dKey === getTodayIso();
             const targetVal = Math.round(Number(raw) * 10) / 10;
-            const currentVal = Number(goal.progress || 0);
+            const currentVal = isToday ? Number(goal.progress || 0) : getGoalProgressOnDate(goal, dKey);
             const delta = Math.round((targetVal - currentVal) * 10) / 10;
             if (delta === 0) {
-              showToast(`"${goal.title}" zaten ${formatNumber(currentVal)} ${goal.unit}.`);
               inp.value = '';
               return;
             }
-            logGoalProgress(id, delta, inp.dataset.targetDate || null);
+            logGoalProgress(id, delta, dKey);
           }
         });
       });
@@ -3032,7 +3088,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       });
     });
 
-    document.getElementById('btn-open-goal-modal').addEventListener('click', () => openGoalModal(null));
+    const btnOpenGoalModal = document.getElementById('btn-open-goal-modal'); if (btnOpenGoalModal) btnOpenGoalModal.addEventListener('click', () => openGoalModal(null));
     document.getElementById('goal-unit').addEventListener('change', syncCustomUnitVisibility);
     document.getElementById('goal-title').addEventListener('input', (e) => {
       const hint = document.getElementById('goal-auto-hint');
