@@ -634,22 +634,22 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       if (s >= 96) return { code: 'S+', label: 'Zirve' };
       if (s >= 91) return { code: 'S', label: 'Çok İleri' };
       if (s >= 86) return { code: 'S-', label: 'Üst Düzey' };
-      if (s >= 81) return { code: 'A+', label: 'İleri+' };
+      if (s >= 81) return { code: 'A+', label: 'İleri' };
       if (s >= 76) return { code: 'A', label: 'İleri' };
-      if (s >= 71) return { code: 'A-', label: 'İleri-' };
-      if (s >= 66) return { code: 'B+', label: 'Güçlü+' };
+      if (s >= 71) return { code: 'A-', label: 'İleri' };
+      if (s >= 66) return { code: 'B+', label: 'Güçlü' };
       if (s >= 61) return { code: 'B', label: 'Güçlü' };
-      if (s >= 56) return { code: 'B-', label: 'Güçlü-' };
-      if (s >= 51) return { code: 'C+', label: 'Gelişmekte+' };
+      if (s >= 56) return { code: 'B-', label: 'Güçlü' };
+      if (s >= 51) return { code: 'C+', label: 'Gelişmekte' };
       if (s >= 46) return { code: 'C', label: 'Gelişmekte' };
-      if (s >= 41) return { code: 'C-', label: 'Gelişmekte-' };
-      if (s >= 36) return { code: 'D+', label: 'Başlangıç+' };
+      if (s >= 41) return { code: 'C-', label: 'Gelişmekte' };
+      if (s >= 36) return { code: 'D+', label: 'Başlangıç' };
       if (s >= 31) return { code: 'D', label: 'Başlangıç' };
-      if (s >= 26) return { code: 'D-', label: 'Başlangıç-' };
-      if (s >= 21) return { code: 'E+', label: 'Temel+' };
+      if (s >= 26) return { code: 'D-', label: 'Başlangıç' };
+      if (s >= 21) return { code: 'E+', label: 'Temel' };
       if (s >= 16) return { code: 'E', label: 'Temel' };
-      if (s >= 11) return { code: 'E-', label: 'Temel-' };
-      if (s >= 6)  return { code: 'F+', label: 'Alt+' };
+      if (s >= 11) return { code: 'E-', label: 'Temel' };
+      if (s >= 6)  return { code: 'F+', label: 'Alt' };
       if (s >= 1)  return { code: 'F', label: 'Alt' };
       return { code: 'F-', label: 'Başlangıç Altı' };
     }
@@ -1672,7 +1672,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
         <!-- Signature Hero KPI Grid: 2x2 Mobile-First, 12-Col Desktop -->
         <section class="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4 mb-5">
           <!-- 1. Genel Skor (Vibrant Signature Blue Card with Wave SVG) -->
-          <div class="hero-kpi-blue p-4 sm:p-5 lg:col-span-3 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+          <div class="hero-kpi-blue p-4 sm:p-5 col-span-2 lg:col-span-4 flex flex-col justify-between min-h-[120px] sm:min-h-[132px]">
             <svg class="hero-wave-svg" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
               <path d="M0,45 C55,15 110,65 170,35 C225,10 265,48 300,28 L300,70 L0,70 Z" fill="#ffffff"></path>
             </svg>
@@ -1703,7 +1703,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
 
           <!-- 2. Seviye & Kademe (Split Signature Card) -->
-          <div class="hero-kpi-indigo p-4 sm:p-5 col-span-2 lg:col-span-5 grid grid-cols-2 divide-x divide-[#1c2c44] rank-divider items-center min-h-[112px] sm:min-h-[124px]">
+          <div class="hero-kpi-indigo p-4 sm:p-5 col-span-2 lg:col-span-4 grid grid-cols-2 divide-x divide-[#1c2c44] rank-divider items-center min-h-[120px] sm:min-h-[132px]">
             <div class="pr-3 sm:pr-4 flex flex-col justify-between h-full min-w-0">
               <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Seviye</span>
               <div class="flex items-baseline gap-1.5 my-1">
@@ -1727,7 +1727,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
 
           <!-- 3. Bugünkü Hedefler (Circular Progress Ring Card - Ref 1 inspired) -->
-          <div class="hero-kpi-surface p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+          <div class="hero-kpi-sky p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[120px] sm:min-h-[132px]">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Bugün</span>
               <div class="relative w-10 h-10 shrink-0">
@@ -1748,7 +1748,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
 
           <!-- 4. Pasif Kategoriler / Seri Durumu -->
-          <div class="hero-kpi-surface p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[112px] sm:min-h-[124px]">
+          <div class="hero-kpi-status p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between min-h-[120px] sm:min-h-[132px]">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] sm:text-xs font-semibold text-slate-400">Durum</span>
               <span class="w-8 h-8 rounded-full ${decayingCount > 0 ? 'bg-amber-500/15 text-amber-400' : 'bg-blue-500/15 text-blue-400'} flex items-center justify-center">
@@ -1826,30 +1826,38 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 flex-wrap w-full sm:w-auto justify-between sm:justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <input type="number" step="any" data-custom-input="${g.id}" data-target-date="${dKey}" placeholder="Miktar" class="w-24 sm:w-24 bg-[#0c131f] border border-[#223450] px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-blue-500 min-h-[36px] tabular-nums" title="Mevcut miktarı yazıp Enter'a bas (sıfırlamak için 0)" />
-              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="-${step}" class="btn-secondary px-3 py-2 text-xs font-semibold min-h-[36px]" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
-              <button data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="${step}" class="btn-secondary px-3 py-2 text-xs font-semibold min-h-[36px]" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full sm:w-auto pt-2.5 sm:pt-0 border-t sm:border-t-0 border-[#18253a]">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input type="number" step="any" data-custom-input="${g.id}" data-target-date="${dKey}" placeholder="Miktar" class="flex-1 sm:flex-none sm:w-24 bg-[#0c131f] border border-[#223450] px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500 min-h-[38px] tabular-nums" title="Mevcut miktarı yazıp Enter'a bas (sıfırlamak için 0)" />
+              <div class="goal-stepper-group shrink-0">
+                <button type="button" data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="-${step}" class="text-xs text-slate-300" title="${step} ${escapeHtml(g.unit)} azalt">−5</button>
+                <button type="button" data-progress-goal="${g.id}" data-target-date="${dKey}" data-step="${step}" class="text-xs text-slate-200" title="${step} ${escapeHtml(g.unit)} ekle">+5</button>
+              </div>
             </div>
-            ${!done ? `
-              <button data-complete-goal="${g.id}" data-target-date="${dKey}" class="btn-primary px-3 py-1.5 rounded-lg text-[11px] font-medium">Tamamla</button>
-            ` : `
-              <span class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-[#132542] border border-[#2a4a7c] text-blue-200 flex items-center gap-1">
-                <i data-lucide="check" class="w-3.5 h-3.5"></i> Tamam
-              </span>
-              <button data-undo-goal="${g.id}" data-target-date="${dKey}" class="btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1" title="İşaretlemeyi geri al">
-                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Geri Al
-              </button>
-            `}
-            <button data-edit-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-400 hover:text-blue-300 transition" title="Hedefi veya birimi düzenle">
-              <i data-lucide="pencil" class="w-4 h-4"></i>
-            </button>
-            ${!compact ? `
-            <button data-delete-goal="${g.id}" class="p-1.5 rounded-lg hover:bg-[#1a2942] text-slate-500 hover:text-slate-200 transition" title="Hedefi sil">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-            ` : ''}
+            <div class="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
+              <div class="flex items-center gap-1.5 flex-1 sm:flex-none">
+                ${!done ? `
+                  <button data-complete-goal="${g.id}" data-target-date="${dKey}" class="btn-primary flex-1 sm:flex-none px-4 py-2 text-xs font-semibold min-h-[38px] flex items-center justify-center">Tamamla</button>
+                ` : `
+                  <span class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#132542] border border-[#2a4a7c] text-blue-200 flex items-center gap-1 min-h-[38px]">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Tamam
+                  </span>
+                  <button data-undo-goal="${g.id}" data-target-date="${dKey}" class="btn-secondary flex-1 sm:flex-none px-3 py-2 text-xs font-semibold min-h-[38px] flex items-center justify-center gap-1" title="İşaretlemeyi geri al">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri Al
+                  </button>
+                `}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-edit-goal="${g.id}" class="p-2 rounded-xl hover:bg-[#1a2942] text-slate-400 hover:text-blue-300 transition min-h-[38px] min-w-[38px] flex items-center justify-center" title="Hedefi veya birimi düzenle">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                ${!compact ? `
+                <button data-delete-goal="${g.id}" class="p-2 rounded-xl hover:bg-[#1a2942] text-slate-500 hover:text-slate-200 transition min-h-[38px] min-w-[38px] flex items-center justify-center" title="Hedefi sil">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+                ` : ''}
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -1906,26 +1914,26 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
                 <h2 class="text-base font-bold text-slate-100">Hedeflerim</h2>
                 <p class="text-xs text-slate-400">Sürükleyerek sırayı değiştirebilir, tarih kutusundan geçmiş günlere veri girebilirsin.</p>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="flex items-center gap-1">
-                  <button type="button" id="btn-quest-date-prev" class="btn-secondary px-2 py-1.5 text-xs font-medium" title="Önceki gün">‹</button>
-                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" title="Tarih seç (yalnızca bugün ve geçmiş günler)" />
-                  <button type="button" id="btn-quest-date-next" ${!isPast ? 'disabled' : ''} class="btn-secondary px-2 py-1.5 text-xs font-medium ${!isPast ? 'opacity-35 cursor-not-allowed' : ''}" title="${isPast ? 'Sonraki gün' : 'Gelecek tarihe gidilemez'}">›</button>
-                  ${isPast ? `<button type="button" id="btn-quest-date-today" class="btn-secondary px-2 py-1.5 text-[11px] font-medium" title="Bugüne dön">Bugün</button>` : ''}
+              <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+                <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                  <input type="date" id="quest-date-picker" value="${questSelectedDate}" max="${todayKey}" class="flex-1 sm:flex-none bg-[#080d16] border border-[#1f304a] px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-blue-500 min-h-[38px]" title="Tarih seç (yalnızca bugün ve geçmiş günler)" />
+                  ${isPast ? `<button type="button" id="btn-quest-date-today" class="btn-secondary px-3 py-2 text-xs font-semibold min-h-[38px]" title="Bugüne dön">Bugün</button>` : ''}
                 </div>
-                <select id="filter-quest-freq" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="all" ${questFilter === 'all' ? 'selected' : ''}>Tüm Sıklıklar</option>
-                  <option value="daily" ${questFilter === 'daily' ? 'selected' : ''}>Günlük</option>
-                  <option value="weekly" ${questFilter === 'weekly' ? 'selected' : ''}>Haftalık</option>
-                </select>
-                <select id="filter-quest-cat" class="bg-[#080d16] border border-[#1f304a] px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="all">Tüm Kategoriler</option>
-                  ${state.categories.map((c) => `<option value="${c.id}" ${questCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                </select>
+                <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                  <select id="filter-quest-freq" class="bg-[#080d16] border border-[#1f304a] px-3 py-2 text-xs font-medium text-slate-200 min-h-[38px]">
+                    <option value="all" ${questFilter === 'all' ? 'selected' : ''}>Tüm Sıklıklar</option>
+                    <option value="daily" ${questFilter === 'daily' ? 'selected' : ''}>Günlük</option>
+                    <option value="weekly" ${questFilter === 'weekly' ? 'selected' : ''}>Haftalık</option>
+                  </select>
+                  <select id="filter-quest-cat" class="bg-[#080d16] border border-[#1f304a] px-3 py-2 text-xs font-medium text-slate-200 min-h-[38px]">
+                    <option value="all">Tüm Kategoriler</option>
+                    ${state.categories.map((c) => `<option value="${c.id}" ${questCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                  </select>
+                </div>
                 ${state.goals.length > 0 ? (
                   allDoneForDate
-                    ? `<button data-undo-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 text-xs font-medium flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Tümünü Geri Al</button>`
-                    : `<button data-complete-all data-target-date="${questSelectedDate}" class="btn-secondary px-3 py-1.5 text-xs font-medium flex items-center gap-1"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> Tümünü Tamamla</button>`
+                    ? `<button data-undo-all data-target-date="${questSelectedDate}" class="btn-secondary w-full sm:w-auto px-3.5 py-2 text-xs font-semibold min-h-[38px] flex items-center justify-center gap-1.5"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Tümünü Geri Al</button>`
+                    : `<button data-complete-all data-target-date="${questSelectedDate}" class="btn-secondary w-full sm:w-auto px-3.5 py-2 text-xs font-semibold min-h-[38px] flex items-center justify-center gap-1.5"><i data-lucide="check-check" class="w-3.5 h-3.5"></i> Tümünü Tamamla</button>`
                 ) : ''}
               </div>
             </div>
@@ -2564,26 +2572,21 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       const curTheme = getTheme();
 
       return `
-        <div class="max-w-3xl space-y-4">
-          <div class="mb-2">
-            <h2 class="text-lg font-bold text-slate-100 tracking-tight">Ayarlar</h2>
-            <p class="text-xs text-slate-400">Hesap bilgilerini ve uygulama görünümünü buradan yönetebilirsin.</p>
-          </div>
-
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <!-- Hesap Kartı -->
-          <div class="panel-card p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <div class="user-avatar-circle w-12 h-12 rounded-full flex items-center justify-center shrink-0 font-bold text-base select-none">
-                  ${escapeHtml(initial)}
-                </div>
-                <div class="min-w-0">
-                  <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Hesap</p>
-                  <p class="text-base font-bold text-slate-100 truncate">${escapeHtml(displayName)}</p>
-                  <p class="text-xs text-slate-400 mt-0.5">${isGuest ? 'Misafir modundasın · Veriler yalnızca bu cihazda saklanır.' : 'Hesabın aktif · Verilerin hesabına bağlı.'}</p>
-                </div>
+          <div class="panel-card p-5 lg:col-span-6 flex flex-col justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="user-avatar-circle w-12 h-12 rounded-full flex items-center justify-center shrink-0 font-bold text-base select-none">
+                ${escapeHtml(initial)}
               </div>
-              <button type="button" id="btn-settings-open-auth" class="btn-primary px-4 py-2.5 text-xs font-semibold shrink-0 flex items-center justify-center gap-1.5">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Hesap</p>
+                <p class="text-base font-bold text-slate-100 truncate">${escapeHtml(displayName)}</p>
+                <p class="text-xs text-slate-400 mt-0.5">${isGuest ? 'Misafir modu · Veriler yalnızca bu cihazda saklanır.' : 'Hesabın aktif · Verilerin hesabına bağlı.'}</p>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-[#18253a] flex items-center justify-end">
+              <button type="button" id="btn-settings-open-auth" class="btn-primary w-full sm:w-auto px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5">
                 <i data-lucide="user" class="w-4 h-4"></i>
                 ${isGuest ? 'Giriş Yap / Kayıt Ol' : 'Hesabı Yönet'}
               </button>
@@ -2591,33 +2594,33 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
           </div>
 
           <!-- Tema Kartı -->
-          <div class="panel-card p-5">
+          <div class="panel-card p-5 lg:col-span-6">
             <div class="mb-3.5">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Görünüm</p>
               <h3 class="text-base font-bold text-slate-100 mt-0.5">Tema Seçimi</h3>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button type="button" data-set-theme="dark" class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${curTheme === 'dark' ? 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/25' : 'border-[#1f304a] bg-[#080d16] hover:border-blue-400/50'}">
-                <div class="flex items-center gap-3">
-                  <span class="w-10 h-10 rounded-xl bg-[#0e1726] border border-[#273956] flex items-center justify-center text-blue-300 shrink-0">
+              <button type="button" data-set-theme="dark" class="settings-theme-card ${curTheme === 'dark' ? 'is-active' : ''} text-left flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="settings-preview-dark w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                     <i data-lucide="moon" class="w-5 h-5"></i>
                   </span>
-                  <div>
-                    <p class="text-sm font-bold text-slate-100">Koyu Tema</p>
-                    <p class="text-[11px] text-slate-400">Mat lacivert gece görünümü</p>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-100 truncate">Koyu Tema</p>
+                    <p class="text-[11px] text-slate-400 truncate">Gece görünümü</p>
                   </div>
                 </div>
                 ${curTheme === 'dark' ? '<span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>' : ''}
               </button>
 
-              <button type="button" data-set-theme="light" class="rounded-2xl p-4 text-left border transition flex items-center justify-between gap-3 ${curTheme === 'light' ? 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/25' : 'border-[#1f304a] bg-[#080d16] hover:border-blue-400/50'}">
-                <div class="flex items-center gap-3">
-                  <span class="w-10 h-10 rounded-xl bg-[#f1f5f9] border border-[#cbd5e1] flex items-center justify-center text-amber-500 shrink-0">
+              <button type="button" data-set-theme="light" class="settings-theme-card ${curTheme === 'light' ? 'is-active' : ''} text-left flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="settings-preview-light w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                     <i data-lucide="sun" class="w-5 h-5"></i>
                   </span>
-                  <div>
-                    <p class="text-sm font-bold text-slate-100">Açık Tema</p>
-                    <p class="text-[11px] text-slate-400">Ferah gündüz görünümü</p>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-100 truncate">Açık Tema</p>
+                    <p class="text-[11px] text-slate-400 truncate">Gündüz görünümü</p>
                   </div>
                 </div>
                 ${curTheme === 'light' ? '<span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>' : ''}
@@ -3559,7 +3562,7 @@ const STORAGE_KEY = 'gelisim_paneli_v2';
       }
     }
 
-    document.getElementById('btn-open-auth-modal').addEventListener('click', openAuthModal);
+    const btnOpenAuth = document.getElementById('btn-open-auth-modal'); if (btnOpenAuth) btnOpenAuth.addEventListener('click', openAuthModal);
     document.getElementById('btn-close-auth-modal').addEventListener('click', closeAuthModal);
     document.getElementById('auth-tab-login').addEventListener('click', () => setAuthMode('login'));
     document.getElementById('auth-tab-register').addEventListener('click', () => setAuthMode('register'));

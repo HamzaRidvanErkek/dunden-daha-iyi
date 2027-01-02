@@ -658,7 +658,7 @@
       color: #475569 !important;
     }
   
-    /* === İNKİŞAF v0.8.3 PRODUCT DESIGN SYSTEM === */
+    /* === İNKİŞAF v0.8.5 PRODUCT DESIGN SYSTEM === */
     :root {
       --bg-base: #0b111c;
       --bg-surface: #131c2b;
@@ -878,4 +878,148 @@
         right: 16px !important;
         max-width: none !important;
       }
+    }
+  
+    /* === İNKİŞAF v0.8.5 POLISH & MOBILE ERGONOMICS === */
+    body {
+      background-image: radial-gradient(ellipse 85% 42% at 50% -12%, rgba(59, 130, 246, 0.14), transparent 70%) !important;
+      background-attachment: fixed;
+    }
+    html.light body {
+      background-image: radial-gradient(ellipse 90% 45% at 50% -10%, rgba(59, 130, 246, 0.09), transparent 70%) !important;
+    }
+
+    /* Tonal Hero Cards (Ref 1 liveliness, harmonized in our Slate-Blue palette) */
+    .hero-kpi-sky {
+      background: linear-gradient(145deg, #132238 0%, #152b47 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.22) !important;
+      border-radius: 22px !important;
+      box-shadow: var(--shadow-card) !important;
+      position: relative;
+      overflow: hidden;
+    }
+    html.light .hero-kpi-sky {
+      background: linear-gradient(145deg, #ffffff 0%, #f0f9ff 100%) !important;
+      border: 1px solid #bae6fd !important;
+    }
+    .hero-kpi-status {
+      background: linear-gradient(145deg, #131f33 0%, #1a2840 100%) !important;
+      border: 1px solid rgba(148, 163, 184, 0.18) !important;
+      border-radius: 22px !important;
+      box-shadow: var(--shadow-card) !important;
+      position: relative;
+      overflow: hidden;
+    }
+    html.light .hero-kpi-status {
+      background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%) !important;
+      border: 1px solid #e2e8f0 !important;
+    }
+
+    /* Subtle hover elevation on cards */
+    .hero-kpi-blue, .hero-kpi-indigo, .hero-kpi-sky, .hero-kpi-status {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    @media (hover: hover) {
+      .hero-kpi-blue:hover, .hero-kpi-indigo:hover, .hero-kpi-sky:hover, .hero-kpi-status:hover {
+        transform: translateY(-2px);
+      }
+    }
+
+    /* Enhanced Goal Card with subtle left accent indicator */
+    .goal-card-item {
+      position: relative;
+      overflow: hidden;
+      padding: 14px 16px 14px 18px !important;
+    }
+    .goal-card-item::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3.5px;
+      border-radius: 0 4px 4px 0;
+      background: rgba(148, 163, 184, 0.24);
+      transition: background 0.2s ease;
+    }
+    .goal-card-item.is-done::before {
+      background: linear-gradient(180deg, #3b82f6, #38bdf8);
+    }
+    html.light .goal-card-item::before {
+      background: #cbd5e1;
+    }
+    html.light .goal-card-item.is-done::before {
+      background: linear-gradient(180deg, #2563eb, #38bdf8);
+    }
+
+    /* Sleek Mobile Stepper Pill Group */
+    .goal-stepper-group {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-main);
+      background-color: var(--bg-surface);
+    }
+    .goal-stepper-group button {
+      border: none !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      min-height: 38px;
+      padding: 0 13px;
+      font-weight: 700;
+    }
+    .goal-stepper-group button:first-child {
+      border-right: 1px solid var(--border-main) !important;
+    }
+    .goal-stepper-group button:hover {
+      background-color: rgba(59, 130, 246, 0.12) !important;
+    }
+    html.light .goal-stepper-group {
+      background-color: #ffffff;
+      border-color: #cbd5e1;
+    }
+    html.light .goal-stepper-group button:hover {
+      background-color: #eff6ff !important;
+      color: #1d4ed8 !important;
+    }
+  
+    /* === AYARLAR (SETTINGS) CLEAN THEME CARDS === */
+    .settings-theme-card {
+      background-color: var(--bg-alt);
+      border: 1.5px solid var(--border-main);
+      border-radius: 16px;
+      padding: 14px 16px;
+      transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+      cursor: pointer;
+    }
+    .settings-theme-card:hover {
+      border-color: rgba(59, 130, 246, 0.55);
+    }
+    .settings-theme-card.is-active {
+      background-color: rgba(37, 99, 235, 0.12);
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+    }
+    html.light .settings-theme-card {
+      background-color: #f8fafd !important;
+      border-color: #dce5f2 !important;
+    }
+    html.light .settings-theme-card:hover {
+      border-color: #60a5fa !important;
+    }
+    html.light .settings-theme-card.is-active {
+      background-color: #eff6ff !important;
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+    }
+    .settings-preview-dark {
+      background-color: #0e1726 !important;
+      border: 1px solid #273956 !important;
+      color: #93c5fd !important;
+    }
+    .settings-preview-light {
+      background-color: #ffffff !important;
+      border: 1px solid #cbd5e1 !important;
+      color: #d97706 !important;
     }
